@@ -1,0 +1,4 @@
+#ifndef ODN_MBEDTLS_CONFIG_H
+#define ODN_MBEDTLS_CONFIG_H
+#define MBEDTLS_SHA256_C
+#endif

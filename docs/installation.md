@@ -1,0 +1,64 @@
+# Installation and recovery
+
+## Before you start
+
+OpenDMXNode currently targets the mapped ArtNet-1024 two-port board with an STM32F107VCT6 and the wiring in the project board definition. Do not assume that another unit with the same name or MCU has the same pinout. This is experimental firmware; a successful install has been demonstrated on the development unit, but factory-to-release installation and recovery still need broader validation.
+
+**The first installation replaces the factory firmware.** Factory readout protection was enabled on the tested unit; removing it caused a mass erase of the MCU flash, including factory firmware and settings. Do not proceed unless you accept losing them. Restoration requires a separately available compatible factory image and its installation method; neither is supplied here. The factory web interface cannot install an OpenDMXNode update file.
+
+You need a supported board, its normal power supply, an ST-Link-compatible SWD programmer, OpenOCD, and a compatible OpenDMXNode initial-install image. Use a common ground and correct target-voltage sensing; do not connect two power supplies to the same target supply without knowing the hardware. Remove lighting connections during programming.
+
+### SWD connections on the photographed board
+
+On the user's photographed development board, the four-pad header marked **J101** is beside the crystal and the main MCU. With the two DMX connectors at the top and the power connector at the bottom, the user identified the following programmer connections from top to bottom:
+
+![Development board and the four-pad J101 header, shown without a programmer](images/board-swd-header.jpg)
+
+| J101 position | Signal | Wire in the reference setup |
+| --- | --- | --- |
+| Top | 3.3 V | Green |
+| Second | SWDIO | Blue |
+| Third | SWCLK | Purple |
+| Bottom | Ground | White |
+
+Wire colours are specific to that setup, not a standard. Confirm the signal and voltage connections for your own programmer and board; a similar-looking board may be wired differently. The separate six-hole J102 footprint is not the J101 header. These connections have not been independently verified for other units or board revisions.
+
+![Development board with the ST-Link programmer connected to J101](images/board-swd-connected.jpg)
+
+## Obtain the installation image
+
+Use the `install.hex` from a release for this exact board. Developers can build it with the instructions in `DEVELOPER.md`. A `.odn` file is for web updates of a node that already has the compatible OpenDMXNode bootloader; it is not the initial factory installation image.
+
+## Program over SWD
+
+1. Connect the programmer to the identified SWD signals and target-voltage reference; power the board as required by its hardware and programmer. Check the detected device and board wiring before erasing anything.
+2. If readout protection is active, removing it causes a mass erase on the tested STM32F107. This is destructive. After confirming the target and accepting the loss of factory firmware and settings, the following OpenOCD command was used on the development unit:
+
+   ```sh
+   openocd -f interface/stlink.cfg -f target/stm32f1x.cfg \
+     -c 'adapter speed 100; init; halt; stm32f1x unlock 0; reset halt; shutdown'
+   ```
+
+   The project's normal programming script deliberately refuses to remove protection or change option bytes. If protection remains active after resetting, cycle target power and recheck before attempting to program. The procedure for other board variants is not validated.
+3. For an already-unlocked supported target, from a source checkout with the generated image, run:
+
+   ```sh
+   openocd -f interface/stlink.cfg -f target/stm32f1x.cfg \
+     -c 'set swd_khz 1000; set image .pio/build/f107_starter/install.hex' \
+     -f scripts/openocd-program.tcl
+   ```
+
+   For a downloaded image, change the `image` path. The script checks the detected MCU and readout-protection status, programs and verifies the image, and resets the device. It erases the flash pages occupied by the image; it does not intentionally erase saved OpenDMXNode settings. A matching MCU ID alone cannot prove board compatibility.
+4. Connect Ethernet to a network with DHCP, find the lease for `OpenDMXNode`, and open its address in a browser. Defaults are DHCP and no management password. Configure the ports and network before connecting DMX equipment.
+
+A repeated, independently validated factory installation and recovery is still needed before this can be considered a complete novice installation procedure.
+
+## Update an existing OpenDMXNode
+
+Obtain a `.odn` application update made for this board and compatible bootloader. On a trusted network, open **Maintenance**, select the file under **Firmware update**, and follow the page's instructions. The node stages the update and restarts to install it. Ordinary updates preserve configuration. The image has a checksum, but is not signed; verify the source of the file. An update cannot replace the bootloader; that requires SWD.
+
+## Reset and recovery
+
+To restore defaults, power off, hold **RST** while powering on, and keep holding for about two seconds. This removes saved configuration, scenes and the optional password and returns the node to DHCP. The physical reset procedure needs further hardware validation. A normal software restart is available in Maintenance.
+
+The bootloader retries a valid interrupted staged installation, but there is no known-good application rollback. An invalid staging record or a device that will not boot may require SWD recovery and reprogramming. Update interruption and recovery scenarios still need further target testing.

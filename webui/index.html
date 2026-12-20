@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenDMXNode</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui, sans-serif; color: #edf2f6; background: #101820; }
+  body { max-width: 62rem; margin: 0 auto; padding: clamp(1rem, 5vw, 3rem); }
+  h1 { margin: 0; letter-spacing: -.035em; }
+  h2 { margin: 0 0 1rem; font-size: 1.15rem; }
+  p { color: #b3c0cb; }
+  nav { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1.5rem; border-bottom: 1px solid #394955; padding-bottom: .7rem; }
+  nav a { display: inline-block; color: #b3c0cb; padding: .55rem .75rem; text-decoration: none; border-radius: .35rem; }
+  nav a:hover, nav a:focus-visible { background: #263947; color: #fff; }
+  nav a[aria-current="page"] { background: #285148; color: #d8fff2; font-weight: 650; }
+  main { display: grid; gap: 1rem; margin-top: 1.6rem; }
+  section { padding: 1.2rem; border: 1px solid #394955; border-radius: .65rem; background: #19242e; }
+  label { display: grid; gap: .35rem; margin: 0 0 .95rem; }
+  .toggle { display: flex; align-items: center; }
+  input, select, textarea { font: inherit; padding: .55rem; color: #edf2f6; background: #101820; border: 1px solid #5a6a77; border-radius: .35rem; min-width: 0; }
+  textarea { width: 100%; box-sizing: border-box; resize: vertical; font-family: ui-monospace, monospace; }
+  input[type=checkbox] { accent-color: #65e3c0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem; align-items: end; }
+  button { padding: .55rem 1rem; border: 1px solid #66e3c0; border-radius: .35rem; background: #66e3c0; color: #0c2323; font: inherit; font-weight: 650; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: progress; }
+  .secondary { background: transparent; color: #a1f1db; }
+  output { display: block; color: #b5efdc; min-height: 1.25rem; }
+  fieldset { border: 1px solid #394955; border-radius: .4rem; margin: 0 0 1rem; padding: 1rem; }
+  legend { padding: 0 .35rem; font-weight: 650; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  [hidden] { display: none; }
+</style>
+<header>
+  <h1>OpenDMXNode</h1>
+  <p id="identity">Reading device information...</p>
+</header>
+<nav aria-label="Device configuration">
+  <a href="/index.html">Overview</a><a href="/ports.html">Lighting ports</a><a href="/scenes.html">Scenes</a>
+  <a href="/network.html">Network</a><a href="/diagnostics.html">Diagnostics</a>
+  <a href="/security.html">Security</a>
+  <a href="/maintenance.html">Maintenance</a>
+</nav>
+<main>
+  <section data-page="index" hidden>
+    <h2>Device overview</h2>
+    <p id="overview-ports">Reading port assignments...</p>
+    <p>Choose a page above to configure your lighting ports and network, view diagnostics, or update the firmware.</p>
+  </section>
+  <section data-page="ports" hidden>
+    <h2>Lighting ports</h2>
+    <p id="ports">Reading port assignments...</p>
+    <p id="switch-status">Reading switch states...</p>
+    <p id="switch-lock" hidden>Web changes and restart are locked by a physical switch. Move the switch to unlock.</p>
+    <form id="port-settings">
+      <div id="port-fields"></div>
+      <p id="ports-unsaved" role="status" hidden>Unsaved changes.</p>
+      <button type="submit" disabled>Save ports</button>
+    </form>
+    <p>DMX pauses while saving. Routing and direction changes may take a moment to apply.</p>
+    <p>Switch actions apply while the switch is on. Direction overrides restore the saved direction when released. The test action sets output channels to 25%. Configure saved scenes on the Scenes page.</p>
+    <p>The signal-loss timer starts after the first received frame. Saved scenes default to zero on every channel.</p>
+    <p>Art-Net input requires a unicast destination. For sACN input, use 0.0.0.0 for multicast or enter a unicast destination.</p>
+  </section>
+  <section data-page="scenes" hidden>
+    <h2>Saved scenes</h2>
+    <p>Save the latest levels from a port's DMX input or its network source, according to its current direction. DMX pauses briefly while saving.</p>
+    <p>The last received levels are used even if the signal has stopped. On outputs, capture uses network levels before switch and signal-loss overrides. Short frames are padded with zeros.</p>
+    <div class="grid">
+      <button id="capture0" type="button">Save current port 1 levels</button>
+      <button id="capture1" type="button">Save current port 2 levels</button>
+    </div>
+    <details>
+      <summary>Advanced: edit channel values</summary>
+      <p>Enter up to 512 levels from 0 to 255, separated by commas or spaces. Omitted channels are zero.</p>
+      <form id="scene0-form"><label>Port 1 scene <textarea id="scene0" rows="5" spellcheck="false" aria-describedby="scene0-error"></textarea></label><p id="scene0-error" role="alert" hidden></p><button type="submit" disabled>Save port 1 values</button></form>
+      <form id="scene1-form"><label>Port 2 scene <textarea id="scene1" rows="5" spellcheck="false" aria-describedby="scene1-error"></textarea></label><p id="scene1-error" role="alert" hidden></p><button type="submit" disabled>Save port 2 values</button></form>
+    </details>
+  </section>
+  <section data-page="network" hidden>
+    <h2>Network configuration</h2>
+    <form id="settings">
+      <label>Device name <input id="device" required maxlength="23" pattern="[A-Za-z0-9](?:[A-Za-z0-9\x2d]*[A-Za-z0-9])?"></label>
+      <label>IP address mode <select id="mode"><option value="1">DHCP</option><option value="2">Automatic IP (2.x.x.x)</option><option value="3">Automatic IP (10.x.x.x)</option><option value="0">Custom IP</option></select></label>
+      <div id="static" class="grid" hidden>
+        <label>IPv4 address <input id="ip" inputmode="decimal"></label>
+        <label>Subnet mask <input id="mask" inputmode="decimal"></label>
+        <label>Gateway <input id="gateway" inputmode="decimal" placeholder="Optional"></label>
+      </div>
+      <p id="network-unsaved" role="status" hidden>Unsaved changes.</p>
+      <button type="submit" disabled>Save network settings</button>
+      <p>Changing between static addresses reconnects the page. Switching to or from DHCP restarts the node.</p>
+    </form>
+  </section>
+  <section data-page="diagnostics" hidden>
+    <h2>Diagnostics</h2>
+    <pre id="diagnostics">Reading diagnostics...</pre>
+    <button type="button" class="secondary" id="refresh-diagnostics">Refresh diagnostics</button>
+    <p>PHY symbol errors are a 16-bit counter that wraps; it does not count lost packets. The count is meaningful at 100 Mb/s.</p>
+    <p>The stack gap is sampled once per millisecond above static data; it can miss short peaks and does not subtract allocations from the C heap.</p>
+    <p>C heap committed and peak measure memory requested from the runtime, including freed blocks retained for reuse. The configured stack reserve is not a measured maximum.</p>
+  </section>
+  <section data-page="maintenance" hidden>
+    <h2>Firmware update</h2>
+    <p>Choose an OpenDMXNode .odn update for this board and its compatible bootloader. Initial installation and bootloader updates require SWD.</p>
+    <form id="update">
+      <label>OpenDMXNode firmware <input type="file" id="file" accept=".odn" required></label>
+      <button type="submit">Upload and restart</button>
+    </form>
+    <p>DMX output pauses during the upload. The node restarts to install the update; some failures require SWD recovery. Updates are not signed, so use a trusted source and network.</p>
+    <h2>Restart node</h2>
+    <p>Restart the node without installing an update.</p>
+    <button type="button" class="secondary" id="reboot">Restart node</button>
+  </section>
+  <section data-page="security" hidden>
+    <h2>Web management password</h2>
+    <p id="security-state">Reading password settings...</p>
+    <p>The password protects configuration, scene changes, firmware uploads and restart. Status and settings remain readable.</p>
+    <p>This page uses HTTP, so credentials can be intercepted and replayed on the network. Use a trusted network and a password you do not use elsewhere.</p>
+    <form id="unlock-form" hidden><label>Current password <input id="unlock-password" type="password" autocomplete="current-password" required></label><button type="submit">Unlock this tab</button></form>
+    <form id="password-form"><label>New password <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Confirm new password <input id="confirm-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button type="submit" disabled>Set password</button></form>
+    <p><button type="button" class="secondary" id="remove-password" hidden>Remove password</button> <button type="button" class="secondary" id="lock-tab" hidden>Lock this tab</button></p>
+    <p>Holding the reset button during startup restores factory settings, including removing the password.</p>
+  </section>
+  <output id="status" role="status" aria-live="polite"></output>
+</main>
+<script src="/crypto.js"></script>
+<script>
+  const byId = id => document.getElementById(id);
+  const requestedPage = window.location.pathname.split('/').pop().replace(/\.html$/, '') || 'index';
+  const pages = ['index', 'ports', 'scenes', 'network', 'diagnostics', 'security', 'maintenance'];
+  const page = pages.includes(requestedPage) ? requestedPage : 'index';
+  document.querySelector(`[data-page="${page}"]`).hidden = false;
+  document.querySelector(`nav a[href="/${page}.html"]`).setAttribute('aria-current', 'page');
+  const updateStatic = () => { byId('static').hidden = byId('mode').value !== '0'; };
+  const status = byId('status');
+  let security = null, networkInfo = null;
+  const dirtyForms = {};
+  function formValues(form) {
+    return JSON.stringify([...form.querySelectorAll('input, select, textarea')].map(field => field.value));
+  }
+  function watchForm(formId, indicatorId) {
+    const form = byId(formId), indicator = byId(indicatorId);
+    const state = dirtyForms[formId] = {form, indicator, saved: formValues(form)};
+    const update = () => { indicator.hidden = formValues(form) === state.saved; };
+    form.addEventListener('input', update); form.addEventListener('change', update);
+    return state;
+  }
+  function markSaved(formId, values) {
+    const state = dirtyForms[formId];
+    if (state) { state.saved = values; state.indicator.hidden = formValues(state.form) === values; }
+  }
+  window.addEventListener('beforeunload', event => {
+    if (Object.values(dirtyForms).some(state => formValues(state.form) !== state.saved)) {
+      event.preventDefault(); event.returnValue = '';
+    }
+  });
+  const sessionKey = () => security && sessionStorage.getItem('opendmx-salt') === security.salt ? sessionStorage.getItem('opendmx-key') : null;
+  function showSecurity() {
+    if (!security) return;
+    const unlocked = !!sessionKey();
+    byId('security-state').textContent = !security.enabled ? 'Password protection is off.' : unlocked ? 'Password protection is on; this tab is unlocked.' : 'Password protection is on; unlock this tab to make changes.';
+    byId('unlock-form').hidden = !security.enabled || unlocked;
+    byId('remove-password').hidden = !security.enabled || !unlocked;
+    byId('lock-tab').hidden = !security.enabled || !unlocked;
+    byId('password-form').querySelector('button').disabled = security.enabled && !unlocked;
+  }
+  fetch('/api/security.json', {cache: 'no-store'}).then(response => {
+    if (!response.ok) throw new Error('Security settings unavailable'); return response.json();
+  }).then(data => { security = data; if (!data.enabled) { sessionStorage.removeItem('opendmx-key'); sessionStorage.removeItem('opendmx-salt'); } showSecurity();
+  }).catch(() => { byId('security-state').textContent = 'Could not read password settings.'; });
+  function passwordKey(password, salt) {
+    if (typeof CryptoJS === 'undefined') throw new Error('Password library unavailable');
+    return CryptoJS.PBKDF2(password, CryptoJS.enc.Hex.parse(salt),
+      {keySize: 8, iterations: security.iterations, hasher: CryptoJS.algo.SHA256}).toString(CryptoJS.enc.Hex);
+  }
+  const asHex = bytes => [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  const fromHex = hex => Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
+  function showSwitches(data) {
+    const labels = ['No action', 'Input', 'Output', 'Blackout', 'Test', 'Scene', 'Identify', 'Lock web changes'];
+    byId('switch-status').textContent = data.ports.map((p, i) =>
+      `Port ${i + 1} switch: ${p.switch_active ? 'on' : 'off'} (${labels[data.settings[i].switch_action] || 'Unknown'})`
+    ).join(' | ');
+    byId('switch-lock').hidden = !data.locked;
+  }
+  function showPorts(data) {
+    const names = ['Disabled', 'Art-Net', 'sACN'];
+    byId('ports').textContent = data.ports.map((port, index) =>
+      data.applying && data.applying[index] ? `Port ${index + 1}: applying settings...` :
+      data.input_active[index] ? `Port ${index + 1}: ${names[data.settings[index].protocol]} input / universe ${data.settings[index].universe}` :
+      `Port ${index + 1}: ${names[port.protocol] || 'Unknown'}${port.protocol ? ` output / universe ${port.universe}` : ''}`
+    ).join(' | ');
+    byId('overview-ports').textContent = byId('ports').textContent;
+  }
+  async function refreshDiagnostics() {
+    try {
+      const response = await fetch('/api/diagnostics.json', {cache: 'no-store'});
+      if (!response.ok) throw new Error('Diagnostics unavailable');
+      const d = await response.json();
+      const resetFlags = [[31, 'low-power'], [30, 'window watchdog'], [29, 'independent watchdog'],
+        [28, 'software'], [27, 'power-on'], [26, 'external pin']];
+      const reset = resetFlags.filter(([bit]) => ((d.reset_flags >>> bit) & 1)).map(([, label]) => label).join(', ') || 'unknown';
+      byId('diagnostics').textContent = [
+        `Link: ${d.link ? 'up' : 'down'}${d.speed_mbps ? ` / ${d.speed_mbps} Mb/s` : ''}`,
+        `Uptime: ${Math.floor(d.uptime_ms / 1000)} s`,
+        `Reset flags: ${reset}`,
+        `Watchdog: ${d.watchdog_enabled ? 'enabled' : 'unavailable (bootloader update needed)'}`,
+        `Sampled stack-to-static RAM gap: ${d.sampled_ram_gap} bytes`,
+        `Network heap: ${d.lwip_heap_used} bytes in use, ${d.lwip_heap_peak} peak, ${d.lwip_heap_errors} allocation failures`,
+        `C runtime heap: ${d.c_heap_committed} bytes committed, ${d.c_heap_peak} peak, ${d.c_heap_limit} limit, ${d.c_heap_failures} rejected requests`,
+        `Ethernet: ${d.rx_frames} received, ${d.tx_frames} submitted, ${d.rx_dropped} dropped, ${d.tx_busy} busy`,
+        `PHY symbol errors: ${d.phy_symbol_valid ? d.phy_symbol_errors : 'unavailable'}`,
+        `Art-Net: ${d.artnet_packets} data packets, ${d.artnet_rejected} rejected`,
+        `sACN: ${d.sacn_packets} data packets, ${d.sacn_rejected} rejected`,
+        `Skipped output refreshes: ${d.missed_refreshes.join(' / ')}`,
+        ...d.inputs.map((p, i) => `Port ${i + 1} input: ${p.frames} frames, ${p.forwarded} forwarded, ${p.invalid} invalid, ${p.uart_errors} UART errors, ${p.overflows} overflows, ${p.send_failures} send failures (${p.send_failures_offline} while network unavailable)`)
+      ].join('\n');
+    } catch (error) { byId('diagnostics').textContent = 'Could not read diagnostics.'; }
+  }
+  byId('refresh-diagnostics').addEventListener('click', refreshDiagnostics);
+  refreshDiagnostics();
+  fetch('/api/ports.json', {cache: 'no-store'}).then(response => {
+    if (!response.ok) throw new Error('Port status unavailable');
+    return response.json();
+  }).then(data => {
+    if (!data.ready) { byId('ports').textContent = byId('overview-ports').textContent = 'Lighting ports are not ready.'; return; }
+    showPorts(data);
+    showSwitches(data);
+    const fields = byId('port-fields');
+    data.settings.forEach((port, i) => {
+      const group = document.createElement('fieldset');
+      group.innerHTML = `<legend>Port ${i + 1}</legend><div class="grid">
+        <label>Protocol <select id="p${i}p"><option value="0">Disabled</option><option value="1">Art-Net</option><option value="2">sACN</option></select></label>
+        <label>Direction <select id="p${i}d"><option value="1">Output</option><option value="0">Input</option></select></label>
+        <label>Universe <input type="number" id="p${i}u" min="0" max="32767" required></label>
+        <label>Output channels <input type="number" id="p${i}c" min="1" max="512" required></label>
+        <label>Output refresh interval (ms) <input type="number" id="p${i}r" min="25" max="1000" step="0.001" required></label>
+        <label>Input destination <input id="p${i}a" inputmode="decimal" placeholder="0.0.0.0 for sACN multicast" required></label>
+        <label>Art-Net merge <select id="p${i}m"><option value="0">HTP</option><option value="1">LTP</option></select></label>
+        <label>On signal loss <select id="p${i}l"><option value="0">Hold last</option><option value="1">Blackout</option><option value="2">Recall saved scene</option></select></label>
+        <label>Loss timeout (ms) <input type="number" id="p${i}t" min="100" max="86400000" required></label>
+        <label>Physical switch action <select id="p${i}s"><option value="0">No action</option><option value="1">Override to input</option><option value="2">Override to output</option><option value="3">Blackout output</option><option value="4">Test output at 25%</option><option value="5">Recall saved scene</option><option value="6">Identify on this page</option><option value="7">Lock web changes</option></select></label></div>`;
+      fields.append(group);
+      for (const [key, value] of Object.entries({p: port.protocol, u: port.universe, m: port.merge, l: port.loss, t: port.timeout, s: port.switch_action, d: port.direction, a: port.input_destination, c: port.slots, r: port.refresh_us / 1000}))
+        byId(`p${i}${key}`).value = String(value);
+      const updateProtocol = () => {
+        const protocolSelect = byId(`p${i}p`), isInput = byId(`p${i}d`).value === '0';
+        const mayInput = isInput || byId(`p${i}s`).value === '1';
+        const protocol = protocolSelect.value, universe = byId(`p${i}u`), merge = byId(`p${i}m`);
+        universe.min = protocol === '2' ? '1' : '0'; universe.max = protocol === '2' ? '63999' : '32767';
+        merge.disabled = protocol !== '1' || isInput;
+        byId(`p${i}a`).disabled = !mayInput || protocol === '0';
+      };
+      byId(`p${i}p`).addEventListener('change', updateProtocol);
+      byId(`p${i}d`).addEventListener('change', updateProtocol);
+      byId(`p${i}s`).addEventListener('change', updateProtocol); updateProtocol();
+    });
+    if (page === 'ports') watchForm('port-settings', 'ports-unsaved');
+    byId('port-settings').querySelector('button').disabled = false;
+    setInterval(async () => {
+      try { const response = await fetch('/api/ports.json', {cache: 'no-store'}); const current = await response.json();
+        if (current.ready) { showSwitches(current); showPorts(current); }
+      } catch (error) { byId('switch-status').textContent = 'Could not read switch states.'; }
+    }, 2000);
+  }).catch(() => { byId('ports').textContent = byId('overview-ports').textContent = 'Could not read port assignments.'; });
+  byId('mode').addEventListener('change', updateStatic);
+  fetch('/api/config.json').then(response => response.json()).then(config => {
+    networkInfo = config;
+    byId('identity').textContent = `${config.board} / Firmware ${config.version} / ${config.current_ip}`;
+    byId('mode').querySelector('[value="2"]').textContent = `Automatic IP (2.x.x.x): ${config.auto2_ip}`;
+    byId('mode').querySelector('[value="3"]').textContent = `Automatic IP (10.x.x.x): ${config.auto10_ip}`;
+    byId('device').value = config.name;
+    for (const key of ['ip', 'mask', 'gateway']) byId(key).value = config[key];
+    byId('mode').value = String(config.mode);
+    if (page === 'network') watchForm('settings', 'network-unsaved');
+    byId('settings').querySelector('button').disabled = false;
+    updateStatic();
+  }).catch(() => { status.textContent = 'Could not read the current settings.'; });
+
+  async function reloadWhenReady(remaining) {
+    if (remaining === 0) {
+      status.textContent = 'The node may have a new address. Check its DHCP lease, automatic address, or saved custom address.';
+      return;
+    }
+    try {
+      const response = await fetch('/api/config.json', {cache: 'no-store'});
+      if (response.ok) { window.location.reload(); return; }
+    } catch (error) {
+      // The HTTP server may be down while the node restarts.
+    }
+    setTimeout(() => reloadWhenReady(remaining - 1), 2000);
+  }
+
+  async function post(path, body, button, onSuccess) {
+    if (!security) { status.textContent = 'Password settings are not available. Reload the page.'; return; }
+    const key = sessionKey();
+    if (security.enabled && !key) { status.textContent = 'Unlock this tab on the Security page first.'; return; }
+    button.disabled = true;
+    status.textContent = path === '/api/firmware' ? 'Uploading firmware...' : 'Applying request...';
+    try {
+      const headers = {'X-OpenDMX-Request': '1'}; if (key) headers['X-OpenDMX-Key'] = key;
+      const response = await fetch(path, {method: 'POST', headers, body});
+      const result = await response.json();
+      status.textContent = result.message;
+      if (result.ok) {
+        if (onSuccess) onSuccess();
+        if (result.reconnect) {
+          const mode = byId('mode').value;
+          const target = mode === '2' ? networkInfo.auto2_ip : mode === '3' ? networkInfo.auto10_ip : byId('ip').value;
+          status.textContent = `Network settings saved. Reconnecting at ${target}...`;
+          setTimeout(() => { window.location.href = `http://${target}/network.html`; }, 2500);
+        } else if (result.restart === false) {
+          button.disabled = false;
+          if (page === 'scenes') loadScene(Number(path.slice(-1)));
+          if (path === '/api/config') fetch('/api/config.json', {cache: 'no-store'}).then(r => r.json()).then(c => { byId('identity').textContent = `${c.board} / Firmware ${c.version} / ${c.current_ip}`; }).catch(() => {});
+        }
+        else setTimeout(() => reloadWhenReady(15), 4000);
+      } else button.disabled = false;
+    } catch (error) {
+      status.textContent = 'Connection lost. Check the node address before retrying.';
+      button.disabled = false;
+    }
+  }
+
+  byId('unlock-form').addEventListener('submit', async event => {
+    event.preventDefault(); if (!security || !security.enabled) return;
+    const button = event.submitter; button.disabled = true; status.textContent = 'Checking password...';
+    await new Promise(resolve => setTimeout(resolve, 30));
+    try {
+      const key = passwordKey(byId('unlock-password').value, security.salt);
+      const response = await fetch('/api/auth-check', {method: 'POST', headers: {'X-OpenDMX-Request': '1', 'X-OpenDMX-Key': key}, body: ''});
+      if (!response.ok || !(await response.json()).ok) throw new Error('Incorrect password');
+      sessionStorage.setItem('opendmx-key', key); sessionStorage.setItem('opendmx-salt', security.salt);
+      byId('unlock-password').value = ''; status.textContent = 'This tab is unlocked.'; showSecurity();
+    } catch (error) { status.textContent = 'Could not unlock. Check the password and try again.'; }
+    button.disabled = false;
+  });
+  byId('password-form').addEventListener('submit', async event => {
+    event.preventDefault(); if (!security) return;
+    const password = byId('new-password').value;
+    if (password !== byId('confirm-password').value) { status.textContent = 'Passwords do not match.'; return; }
+    if (security.enabled && !sessionKey()) { status.textContent = 'Unlock this tab first.'; return; }
+    const button = event.submitter; button.disabled = true; status.textContent = 'Preparing password...';
+    await new Promise(resolve => setTimeout(resolve, 30));
+    try {
+      const salt = new Uint8Array(16); crypto.getRandomValues(salt); const saltHex = asHex(salt);
+      const key = passwordKey(password, saltHex), body = new Uint8Array(49);
+      body[0] = 1; body.set(salt, 1); body.set(fromHex(key), 17);
+      byId('new-password').value = ''; byId('confirm-password').value = '';
+      await post('/api/security', body, button, () => { sessionStorage.setItem('opendmx-key', key); sessionStorage.setItem('opendmx-salt', saltHex); security = {...security, enabled: true, salt: saltHex, scheme: 1}; showSecurity(); });
+    } catch (error) { status.textContent = 'Could not prepare the password in this browser.'; button.disabled = false; }
+  });
+  byId('remove-password').addEventListener('click', event => post('/api/security', new Uint8Array([0]), event.currentTarget,
+    () => { sessionStorage.removeItem('opendmx-key'); sessionStorage.removeItem('opendmx-salt'); security = {...security, enabled: false, salt: '0'.repeat(32)}; showSecurity(); }));
+  byId('lock-tab').addEventListener('click', () => { sessionStorage.removeItem('opendmx-key'); sessionStorage.removeItem('opendmx-salt'); showSecurity(); status.textContent = 'This tab is locked.'; });
+
+  function loadScene(port) {
+    const form = byId(`scene${port}-form`), field = byId(`scene${port}`);
+    fetch(`/api/scene${port}.bin`, {cache: 'no-store'}).then(response => {
+      if (!response.ok) throw new Error('Scene unavailable');
+      return response.arrayBuffer();
+    }).then(buffer => {
+      const levels = [...new Uint8Array(buffer)];
+      if (levels.length !== 512) throw new Error('Invalid scene');
+      let count = 512; while (count > 16 && levels[count - 1] === 0) --count;
+      const lines = []; for (let i = 0; i < count; i += 16) lines.push(levels.slice(i, i + 16).join(', '));
+      field.value = lines.join('\n'); form.querySelector('button').disabled = false;
+    }).catch(() => { status.textContent = `Could not read port ${port + 1} scene.`; });
+  }
+  if (page === 'scenes') for (let port = 0; port < 2; ++port) {
+    const form = byId(`scene${port}-form`), field = byId(`scene${port}`), error = byId(`scene${port}-error`);
+    const clearError = () => { error.hidden = true; error.textContent = ''; field.removeAttribute('aria-invalid'); };
+    field.addEventListener('input', clearError);
+    byId(`capture${port}`).addEventListener('click', event => post(`/api/capture${port}`, '', event.currentTarget));
+    loadScene(port);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const text = field.value.trim(); const values = text ? text.split(/[\s,]+/) : [];
+      if (values.length > 512 || values.some(value => !/^\d+$/.test(value) || Number(value) > 255)) {
+        error.textContent = 'Enter up to 512 whole-number levels between 0 and 255.';
+        error.hidden = false; field.setAttribute('aria-invalid', 'true'); return;
+      }
+      clearError();
+      const data = new Uint8Array(512); values.forEach((value, index) => { data[index] = Number(value); });
+      post(`/api/scene${port}`, data, event.submitter);
+    });
+  }
+
+  byId('settings').addEventListener('submit', event => {
+    event.preventDefault();
+    const submitted = formValues(event.currentTarget);
+    const fields = new URLSearchParams({name: byId('device').value, mode: byId('mode').value,
+      dhcp: byId('mode').value === '1' ? '1' : '0'});
+    for (const key of ['ip', 'mask', 'gateway']) fields.set(key, byId(key).value || '0.0.0.0');
+    post('/api/config', fields, event.submitter, () => markSaved('settings', submitted));
+  });
+  byId('port-settings').addEventListener('submit', event => {
+    event.preventDefault();
+    const submitted = formValues(event.currentTarget);
+    const fields = new URLSearchParams();
+    for (let i = 0; i < 2; ++i) for (const key of ['p', 'u', 'm', 'l', 't', 's', 'd', 'a', 'c', 'r']) {
+      let value = byId(`p${i}${key}`).value || (key === 'a' ? '0.0.0.0' : '0');
+      if (key === 'm' && byId(`p${i}p`).value === '2') value = '0';
+      if (key === 'r') value = String(Math.round(Number(value) * 1000));
+      fields.set(`p${i}${key}`, value);
+    }
+    post('/api/ports', fields, event.submitter, () => markSaved('port-settings', submitted));
+  });
+  byId('update').addEventListener('submit', event => {
+    event.preventDefault();
+    const file = byId('file').files[0];
+    if (file) post('/api/firmware', file, event.submitter);
+  });
+  byId('reboot').addEventListener('click', event => post('/api/reboot', '', event.currentTarget));
+</script>
+</html>

@@ -1,0 +1,8 @@
+.pio/
+__pycache__/
+/investigation/
+
+/dist/
+/site/
+/.cache/
+/node_modules/

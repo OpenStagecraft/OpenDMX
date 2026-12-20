@@ -1,0 +1,8 @@
+{
+  "name": "opendmx-build-tools",
+  "private": true,
+  "description": "Build-time tools for the embedded OpenDMXNode web interface",
+  "devDependencies": {
+    "terser": "5.51.4"
+  }
+}
