@@ -2,7 +2,7 @@
 
 The firmware uses [lwIP 2.2.1](https://savannah.nongnu.org/projects/lwip/) and [libopencm3](https://libopencm3.org/). Their included license texts are [lwIP](LWIP-LICENSE.txt), [libopencm3 LGPL 3.0](LIBOPENCM3-LGPL-3.0.txt), and [GPL 3.0](GPL-3.0.txt). Release ZIPs include these notices and source/build materials; applicability and relinking sufficiency still require review.
 
-The optional management password feature uses Mbed TLS 3.6.8 SHA-256 and utility code under the Apache License 2.0; see [its license](https://github.com/OpenStagecraft/OpenDMX/blob/main/third_party/mbedtls/LICENSE). The browser uses CryptoJS 4.2.0 under the MIT license; see [its license](https://github.com/OpenStagecraft/OpenDMX/blob/main/third_party/crypto-js/LICENSE). The minified browser bundle is built from the included CryptoJS source files.
+The optional management password feature uses Mbed TLS 3.6.8 SHA-256 and utility code under the Apache License 2.0; see [its license](https://github.com/OpenStagecraft/OpenDMX/blob/main/third_party/mbedtls/LICENSE). The browser uses CryptoJS 4.2.0 under the MIT license; see [its license](https://github.com/OpenStagecraft/OpenDMX/blob/main/third_party/crypto-js/LICENSE). The browser bundle is generated and minified at build time from the included readable CryptoJS source files.
 
 The build uses Terser to minify the project's inline JavaScript; Terser and its npm dependencies are build-time tools, pinned in `package-lock.json`, and are not bundled into the device's web page. Include their exact versions and applicable notices when distributing build tools or a self-contained build environment.
 

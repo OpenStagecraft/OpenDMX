@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check generated static HTTP responses, including exact gzip contents."""
 import gzip
+import hashlib
 import re
 import subprocess
 import sys
@@ -23,7 +24,10 @@ def check(name, expected_type, expected):
     assert fields[b'Content-Encoding'] == b'gzip'
     assert fields[b'Vary'] == b'Accept-Encoding'
     assert int(fields[b'Content-Length']) == len(body)
-    assert gzip.decompress(body) == expected
+    decoded = gzip.decompress(body)
+    if expected is not None:
+        assert decoded == expected
+    return decoded
 
 html = (root / 'webui/index.html').read_text(encoding='ascii')
 before, rest = html.split('<script>', 1)
@@ -31,7 +35,22 @@ script, after = rest.split('</script>', 1)
 minified = subprocess.run(['node', str(root / 'node_modules/terser/bin/terser'), '--compress', '--mangle'],
                          input=script, text=True, capture_output=True, check=True).stdout
 check('page', b'text/html; charset=utf-8', (before + '<script>' + minified + '</script>' + after).encode('ascii'))
-check('crypto_page', b'application/javascript', (root / 'webui/crypto-js.min.js').read_bytes())
+crypto = check('crypto_page', b'application/javascript', None)
+# Exercise the generated bundle in a browser-like JS context against known
+# independent SHA-256 and PBKDF2-HMAC-SHA256 implementations.
+js = r"""
+const fs = require('fs'), vm = require('vm');
+const ctx = {}; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(0, 'utf8'), ctx);
+const c = ctx.CryptoJS;
+console.log(c.SHA256('OpenDMXNode').toString());
+console.log(c.PBKDF2('test-password', c.enc.Hex.parse('000102030405060708090a0b0c0d0e0f'),
+    {keySize: 8, iterations: 1000, hasher: c.algo.SHA256}).toString());
+"""
+result = subprocess.run(['node', '-e', js], input=crypto, capture_output=True, check=True).stdout.decode().splitlines()
+assert result == [hashlib.sha256(b'OpenDMXNode').hexdigest(),
+                  hashlib.pbkdf2_hmac('sha256', b'test-password', bytes(range(16)), 1000, 32).hex()]
+
 header, body = array('error_page').split(b'\r\n\r\n', 1)
 assert header.startswith(b'HTTP/1.0 406 Not Acceptable\r\n')
 assert b'Content-Length: ' + str(len(body)).encode() + b'\r\n' in header + b'\r\n'

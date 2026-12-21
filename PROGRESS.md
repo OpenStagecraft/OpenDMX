@@ -823,3 +823,7 @@ After reconnecting the stock output to development input 2, the output-to-input 
 ## Overview identification light
 
 Added a temporary Overview toggle controlling the board identification LED, with authenticated POST when password protection is enabled and the existing physical web lock respected. The state is off on restart and changes without configuration writes, DMX quiescing or reboot. Both normal and debug builds and native/network/web checks passed; the normal image uses 92,976 bytes Flash and 56,092 static RAM. Uploaded the normal build to 2.1.2.10. GET and POST reported the expected off/on/off states, the compressed Overview included the button, and read-only SWD showed PA12 go high then low. Reversed port settings remained intact. Physical illumination and browser interaction still need a visual check.
+
+## Build-time CryptoJS bundle
+
+Removed the checked-in minified CryptoJS bundle. The web build now minifies the existing readable CryptoJS modules in dependency order using the pinned Terser version before gzip packaging. The generated bundle matched the removed file byte-for-byte, and the resulting local application binary matched the earlier locally built alpha.3 binary. Generated-asset checks validate SHA-256 and PBKDF2-HMAC-SHA256 output against independent known values. Normal and debug builds and web checks pass; documentation builds cleanly. The published GitHub alpha.3 binary differs from the local build, so no claim of cross-environment reproducibility is made. No device was accessed or updated.

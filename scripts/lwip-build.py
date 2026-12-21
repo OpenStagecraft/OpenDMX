@@ -66,7 +66,13 @@ if env.GetProjectOption("custom_odn_web", "no").lower() == "yes":
         return header.encode("ascii") + compressed
 
     page = response(html.encode("ascii"), "text/html; charset=utf-8")
-    crypto = (project / "webui/crypto-js.min.js").read_bytes()
+    # The checked-in CryptoJS modules are the source of truth. Minify in the
+    # original dependency order; stdout adds one newline beyond Terser's file output.
+    crypto_dir = project / "third_party/crypto-js"
+    modules = ("core.js", "sha256.js", "hmac.js", "pbkdf2.js")
+    crypto = subprocess.run(["node", str(terser), *(str(crypto_dir / name) for name in modules),
+                             "--compress", "--mangle"], capture_output=True, check=True).stdout
+    crypto = crypto.removesuffix(b"\n")
     crypto_response = response(crypto, "application/javascript")
     error_body = b"This interface requires a client that supports gzip.\n"
     error_response = (b"HTTP/1.0 406 Not Acceptable\r\nContent-Type: text/plain; charset=utf-8\r\n"

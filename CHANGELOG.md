@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Generate the minified CryptoJS browser bundle from its readable source during the build.
+
 ## 0.1.0-alpha.3 — 2026-12-21
 
 - Add an Overview identification-light toggle and a temporary, password-protected control API when enabled.

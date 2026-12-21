@@ -4,7 +4,7 @@ OpenDMXNode is experimental open-source firmware for compatible networked DMX co
 
 ## Build and program
 
-Install PlatformIO Core, Python 3, Node.js and npm. The current implementation uses the pinned embedded platform, ARM toolchain and libopencm3 configuration in [platformio.ini](platformio.ini), downloads lwIP on the first build and uses Terser to minify the embedded JavaScript. See [third-party materials](docs/THIRD-PARTY.md) for dependencies and distribution requirements.
+Install PlatformIO Core, Python 3, Node.js and npm. The current implementation uses the pinned embedded platform, ARM toolchain and libopencm3 configuration in [platformio.ini](platformio.ini), downloads lwIP on the first build and uses Terser to minify the embedded JavaScript and the readable CryptoJS modules in `third_party/crypto-js` at build time. The generated bundle is not stored in Git. See [third-party materials](docs/THIRD-PARTY.md) for dependencies and distribution requirements.
 
 Select the exact target profile from the [hardware models guide](docs/hardware-models.md), then follow its build, programming and recovery instructions. Build artifacts are ignored by Git. A successful build does not establish compatibility or release readiness.
 
