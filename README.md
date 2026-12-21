@@ -1,10 +1,10 @@
 # OpenDMXNode
 
-OpenDMXNode is experimental replacement firmware for an Ethernet-to-DMX controller. It currently supports the ArtNet-DMX2 dual-port board with an STM32F107VCT6. Additional models, including a four-port unit, are planned and not yet supported.
+OpenDMXNode is experimental open-source firmware for compatible Ethernet-to-DMX controllers. Board-specific builds support different hardware profiles; see the [hardware models guide](docs/hardware-models.md) for current support and planned models.
 
 ## Features
 
-- Two independently configured DMX input or output ports using Art-Net or sACN.
+- Independently configured DMX input or output ports using Art-Net or sACN. The currently supported board has two ports.
 - Browser-based port, network, scene, switch and device configuration.
 - Saved scenes and configurable behavior when the lighting signal is lost.
 - DHCP by default, automatic 2.x.x.x or 10.x.x.x addressing, and custom IPv4.
@@ -14,7 +14,7 @@ The firmware is an experimental alpha. Physical switch behavior, long-duration r
 
 ## Documentation
 
-The [hardware models guide](docs/hardware-models.md) lists supported and planned boards. The [configuration guide](docs/index.md) covers [installation](docs/installation.md), [features](docs/features.md) and [configuration](docs/configuration.md). The [documentation site](https://openstagecraft.github.io/OpenDMX/) is published with releases. First installation replaces the factory firmware and requires SWD programming; there is no factory web-update installation path.
+The [hardware models guide](docs/hardware-models.md) lists supported and planned boards. The [configuration guide](docs/index.md) covers [installation](docs/installation.md), [features](docs/features.md) and [configuration](docs/configuration.md). The [documentation site](https://openstagecraft.github.io/OpenDMX/) is published with releases. First installation and recovery vary by board; consult the model-specific guide before programming.
 
 For building, testing and debugging, see [DEVELOPER.md](DEVELOPER.md). The [management API](docs/API.md) is documented for integrations.
 

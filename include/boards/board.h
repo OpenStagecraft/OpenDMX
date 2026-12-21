@@ -5,7 +5,7 @@
  * -DODN_BOARD_HEADER='"boards/<profile>.h"'. A profile must provide the
  * hardware interface used by the current drivers and a unique BOARD_ID. */
 #ifndef ODN_BOARD_HEADER
-#define ODN_BOARD_HEADER "boards/artnet_dmx2.h"
+#error "Select a board profile through ODN_BOARD_HEADER"
 #endif
 #include ODN_BOARD_HEADER
 

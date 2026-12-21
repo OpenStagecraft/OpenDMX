@@ -5,15 +5,22 @@ on:
 permissions:
   contents: write
 jobs:
+  models:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.profiles.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - id: profiles
+        run: echo "matrix=$(python3 scripts/model.py matrix)" >> "$GITHUB_OUTPUT"
   build:
+    needs: models
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - model: artnet-dmx2
-            boot_env: artnet_dmx2_bootloader
-            app_env: artnet_dmx2_starter
+      matrix: ${{ fromJson(needs.models.outputs.matrix) }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -29,7 +36,7 @@ jobs:
       - run: pio run -e "${{ matrix.boot_env }}" -e "${{ matrix.app_env }}"
       - name: Run host tests
         env:
-          ODN_TEST_PIO_ENV: ${{ matrix.app_env }}
+          ODN_MODEL: ${{ matrix.model }}
         run: sh scripts/test-native.sh && sh scripts/test-network-native.sh && sh scripts/test-web-native.sh
       - run: |
           scripts/package-release.sh /tmp/opendmx-release "${{ matrix.model }}"

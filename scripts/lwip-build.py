@@ -1,10 +1,15 @@
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 Import("env")
 
-source = Path(env.subst("$PROJECT_LIBDEPS_DIR/$PIOENV/STABLE-2_2_1_RELEASE/src"))
+sys.path.insert(0, str(Path(env.subst("$PROJECT_DIR")) / "scripts"))
+from model import get_profile
+
+dependency = get_profile(env.GetProjectOption("custom_odn_model"))["lwip_dependency"]
+source = Path(env.subst("$PROJECT_LIBDEPS_DIR/$PIOENV")) / dependency / "src"
 env.BuildSources(
     "$BUILD_DIR/lwip",
     str(source),

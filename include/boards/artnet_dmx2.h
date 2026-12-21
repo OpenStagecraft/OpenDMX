@@ -5,8 +5,11 @@
 #include <libopencm3/stm32/rcc.h>
 #include <libopencm3/stm32/usart.h>
 
+#ifndef ODN_BOARD_ID
+#error "Select a board ID through the model profile"
+#endif
 #define BOARD_NAME "ArtNet-DMX2"
-#define BOARD_ID 0x46313037u
+#define BOARD_ID ODN_BOARD_ID
 #define BOARD_CLOCK RCC_CLOCK_HSE25_72MHZ
 #define BOARD_ETH_PHY_ADDRESS 0u
 #define BOARD_ETH_AFIO AFIO_MAPR_MII_RMII_SEL

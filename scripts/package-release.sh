@@ -3,10 +3,12 @@ set -eu
 # Run after building and committing the exact source to be released.
 out=${1:?Provide an output directory}
 model=${2:?Provide a supported model name}
-case "$model" in
-    artnet-dmx2) app_env=artnet_dmx2_starter; boot_env=artnet_dmx2_bootloader ;;
-    *) echo "Unsupported model: $model" >&2; exit 2 ;;
-esac
+app_env=$(python3 scripts/model.py get "$model" app_env)
+boot_env=$(python3 scripts/model.py get "$model" boot_env)
+framework=$(python3 scripts/model.py get "$model" framework_package)
+framework_archive=$(python3 scripts/model.py get "$model" framework_archive)
+lwip_dependency=$(python3 scripts/model.py get "$model" lwip_dependency)
+installation_description=$(python3 scripts/model.py get "$model" installation_description)
 if ! git diff --quiet || ! git diff --cached --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
     echo "Release source must be committed and the working tree clean" >&2
     exit 2
@@ -16,23 +18,23 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cp ".pio/build/$app_env/firmware.bin" "$out/application.bin"
 cp ".pio/build/$boot_env/firmware.bin" "$out/bootloader.bin"
-python3 scripts/pack-firmware.py "$out/application.bin" --output "$out/$model.odn" --bootloader "$out/bootloader.bin" --install "$out/install.hex"
+python3 scripts/pack-firmware.py "$out/application.bin" --model "$model" --output "$out/$model.odn" --bootloader "$out/bootloader.bin" --install "$out/install.hex"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/opendmx-release.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 mkdir -p "$tmp/source" "$tmp/dependencies" "$tmp/build-objects"
 git archive HEAD | tar -x -C "$tmp/source"
-cp -R "$core/packages/framework-libopencm3" "$tmp/dependencies/libopencm3"
-cp -R ".pio/libdeps/$app_env/STABLE-2_2_1_RELEASE" "$tmp/dependencies/lwip-2.2.1"
+cp -R "$core/packages/$framework" "$tmp/dependencies/$framework"
+cp -R ".pio/libdeps/$app_env/$lwip_dependency" "$tmp/dependencies/$lwip_dependency"
 cp -R "$core/packages/toolchain-gccarmnoneeabi/distro-info/licenses" "$tmp/dependencies/toolchain-licenses"
 cp -R ".pio/build/$app_env/src" ".pio/build/$app_env/lwip" ".pio/build/$app_env/mbedtls" "$tmp/build-objects/"
-cp ".pio/build/$app_env/libFrameworkLibOpenCM3.a" "$tmp/build-objects/"
+cp ".pio/build/$app_env/$framework_archive" "$tmp/build-objects/"
 cp ".pio/build/$app_env/firmware.elf" "$tmp/build-objects/"
 printf '%s\n' "$model" > "$out/MODEL.txt"
 cat > "$out/README.txt" <<EOF
 OpenDMXNode firmware package: $model
 
 $model.odn is an application update for a compatible OpenDMXNode bootloader.
-install.hex is for initial installation with an SWD programmer. Confirm the
+$installation_description Confirm the
 exact board profile before installing either image.
 
 SHA256SUMS lists checksums for the firmware and accompanying materials.

@@ -4,10 +4,15 @@ set -eu
 test_dir=$(mktemp -d "${TMPDIR:-/tmp}/opendmx-tests.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT HUP INT TERM
 cc=${CC:-cc}
-flags='-std=c11 -Wall -Wextra -Werror'
+test_model=${ODN_MODEL:-$(python3 scripts/model.py default)}
+board_header=$(python3 scripts/model.py get "$test_model" board_header)
+board_id=$(python3 scripts/model.py get "$test_model" board_id)
+flags="-std=c11 -Wall -Wextra -Werror -DODN_BOARD_HEADER=\"$board_header\" -DODN_BOARD_ID=$board_id"
+base_flags='-std=c11 -Wall -Wextra -Werror'
 
+python3 tests/model_tooling_test.py
 $cc $flags -Itests/stubs -Iinclude tests/board_profile_test.c -o "$test_dir/board-profile"
-if $cc $flags -Itests/stubs -Iinclude '-DODN_BOARD_HEADER="boards/unsupported_four.h"' tests/board_profile_test.c -o "$test_dir/unsupported-board" 2>"$test_dir/unsupported-board.log"; then
+if $cc $base_flags -Itests/stubs -Iinclude '-DODN_BOARD_HEADER="boards/unsupported_four.h"' tests/board_profile_test.c -o "$test_dir/unsupported-board" 2>"$test_dir/unsupported-board.log"; then
     echo "unsupported four-port board unexpectedly compiled" >&2; exit 1
 fi
 grep -q "Only two-port board profiles" "$test_dir/unsupported-board.log"

@@ -2,7 +2,7 @@
 
 ## Overnight mixed-direction soak
 
-For the current wiring, connect stock port 1 (output) to development port 1
+For the default two-node test setup, connect stock port 1 (output) to development port 1
 (input), and development port 2 (output) to stock port 2 (input). The defaults
 expect stock `10.0.0.235` on Art-Net addresses 0 (output) and 1 (input), and
 development `2.1.2.10` on addresses 42 (input) and 43 (output). Development

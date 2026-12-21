@@ -6,19 +6,14 @@ from pathlib import Path
 import struct
 import zlib
 
-
-FLASH_BASE = 0x08000000
-APP_BASE = 0x08002000
-APP_CAPACITY = 118 * 1024
-STAGING_RECORD = 0x0803D800
-BOARD_ID = 0x46313037
+from model import get_profile, validate_layout
 
 
-def check_image(image, base, capacity):
+def check_image(image, base, capacity, ram_base, ram_end):
     if not 0x150 <= len(image) <= capacity:
         raise ValueError(f"Image must be between 0x150 and {capacity} bytes")
     stack, entry = struct.unpack_from("<II", image)
-    if not 0x20000000 < stack <= 0x20010000 or stack & 7:
+    if not ram_base < stack <= ram_end or stack & 7:
         raise ValueError("Invalid initial stack pointer")
     if not entry & 1 or not base <= (entry & ~1) < base + len(image):
         raise ValueError(f"Image must be linked at 0x{base:08x}")
@@ -44,6 +39,7 @@ def install_hex(regions):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("application", type=Path)
+    parser.add_argument("--model", required=True, help="Model name from platformio.ini")
     parser.add_argument("--output", type=Path, help="Upload file, defaults to application.odn")
     parser.add_argument("--bootloader", type=Path)
     parser.add_argument("--install", type=Path, help="Also create an SWD installation HEX")
@@ -51,20 +47,22 @@ def main():
     if bool(args.install) != bool(args.bootloader):
         parser.error("--install and --bootloader must be used together")
     try:
+        profile = get_profile(args.model)
+        validate_layout(profile)
         image = args.application.read_bytes()
-        check_image(image, APP_BASE, APP_CAPACITY)
+        check_image(image, profile["app_base"], profile["app_capacity"], profile["ram_base"], profile["ram_end"])
         if args.install:
             boot = args.bootloader.read_bytes()
-            check_image(boot, FLASH_BASE, APP_BASE - FLASH_BASE)
+            check_image(boot, profile["flash_base"], profile["boot_capacity"], profile["ram_base"], profile["ram_end"])
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
     output = args.output or args.application.with_suffix(".odn")
-    output.write_bytes(struct.pack("<4sIII", b"ODN1", BOARD_ID, len(image), zlib.crc32(image)) + image)
+    output.write_bytes(struct.pack("<4sIII", b"ODN1", profile["board_id"], len(image), zlib.crc32(image)) + image)
     print(output)
     if args.install:
         # Erase any stale pending marker during a new SWD installation.
-        regions = [(FLASH_BASE, boot), (APP_BASE, image), (STAGING_RECORD, b"\xff" * 18)]
+        regions = [(profile["flash_base"], boot), (profile["app_base"], image), (profile["staging_record"], b"\xff" * 18)]
         args.install.write_text("".join(install_hex(regions)), encoding="ascii")
         print(args.install)
 

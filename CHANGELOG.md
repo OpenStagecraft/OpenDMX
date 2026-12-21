@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Organize general documentation separately from model-specific installation, development, photographs and release notes.
+- Clarify that existing nodes need only the matching `.odn` update, and that stock firmware and stock recovery are unavailable from the project.
+- Select model IDs, memory layouts, build environments, dependencies and packaging parameters from shared PlatformIO profiles; generate the release matrix from those profiles.
+- Add model-aware firmware packaging and OpenOCD selection, with profile validation and a programming dry run. Additional hardware remains unsupported until its drivers, layout and recovery are validated.
+
 ## 0.1.0-alpha.2
 
 - Identify the tested two-port hardware as ArtNet-DMX2 in the firmware, board definitions and documentation.

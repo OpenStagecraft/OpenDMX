@@ -8,7 +8,15 @@ site_dir = "site"
 nav = [
   { "Home" = "index.md" },
   { "Hardware models" = "hardware-models.md" },
-  { "ArtNet-DMX2" = "models/artnet-dmx2.md" },
+  { "Models" = [
+    { "ArtNet-DMX2" = [
+      { "Overview" = "models/artnet-dmx2/index.md" },
+      { "Installation and recovery" = "models/artnet-dmx2/installation.md" },
+      { "Development" = "models/artnet-dmx2/development.md" },
+      { "Alpha.2 release notes" = "models/artnet-dmx2/release-alpha2.md" },
+    ] },
+    { "Four-port investigation" = "models/four-port/index.md" },
+  ] },
   { "Installation and recovery" = "installation.md" },
   { "Features" = "features.md" },
   { "Configuration" = "configuration.md" },
