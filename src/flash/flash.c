@@ -4,6 +4,12 @@
 
 #include "boards/board.h"
 
+/* Retain the selected profile's ID in the ELF without consuming flash.
+ * Release tooling checks this symbol against the package profile. */
+#define ODN_STRINGIFY_INNER(value) #value
+#define ODN_STRINGIFY(value) ODN_STRINGIFY_INNER(value)
+__asm__(".global odn_board_identity\n.set odn_board_identity, " ODN_STRINGIFY(ODN_BOARD_ID));
+
 enum { FLASH_ERRORS = FLASH_SR_PGERR | FLASH_SR_WRPRTERR };
 
 uint32_t odn_crc32(const void *data, size_t size)

@@ -10,7 +10,9 @@ Install the dependencies described in the [developer guide](https://github.com/O
 npm ci
 pio run -e artnet_dmx2_bootloader -e artnet_dmx2_starter
 python3 scripts/pack-firmware.py .pio/build/artnet_dmx2_starter/firmware.bin --model artnet-dmx2 \
+  --application-elf .pio/build/artnet_dmx2_starter/firmware.elf \
   --bootloader .pio/build/artnet_dmx2_bootloader/firmware.bin \
+  --bootloader-elf .pio/build/artnet_dmx2_bootloader/firmware.elf \
   --install .pio/build/artnet_dmx2_starter/install.hex
 ```
 

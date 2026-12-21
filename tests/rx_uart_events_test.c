@@ -20,5 +20,10 @@ int main(void)
     assert(n == 8 && events[6] == ODN_RX_UART_ERROR && events[7] == 55);
     odn_rx_uart_event(&s, ODN_RX_FLAG_BREAK | ODN_RX_FLAG_FRAMING | ODN_RX_FLAG_BYTE, 0, emit, 0);
     assert(n == 9 && events[8] == ODN_RX_UART_BREAK);
+#ifdef ODN_DEBUG
+    assert(s.raw_framing == 3 && s.deferred_framing == 1 && s.raw_noise == 1 && s.raw_overrun == 0);
+    odn_rx_uart_event(&s, ODN_RX_FLAG_OVERRUN | ODN_RX_FLAG_NOISE, 0, emit, 0);
+    assert(s.raw_overrun == 1 && s.raw_noise == 2 && s.deferred_framing == 1);
+#endif
     puts("DMX UART event checks passed");
 }

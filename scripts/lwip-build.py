@@ -1,4 +1,4 @@
-import json
+import gzip
 import subprocess
 import sys
 from pathlib import Path
@@ -14,7 +14,7 @@ env.BuildSources(
     "$BUILD_DIR/lwip",
     str(source),
     ["+<core/*.c>", "+<core/ipv4/*.c>", "+<netif/ethernet.c>",
-     "+<apps/http/httpd.c>", "+<apps/http/fs.c>"],
+     "+<apps/http/fs.c>"],
 )
 env.Append(CPPPATH=[str(Path(env.subst("$PROJECT_DIR")) / "include"),
                     str(Path(env.subst("$PROJECT_DIR")) / "third_party/mbedtls/include")])
@@ -24,6 +24,21 @@ env.BuildSources("$BUILD_DIR/mbedtls", "$PROJECT_DIR/third_party/mbedtls/library
 if env.GetProjectOption("custom_odn_web", "no").lower() == "yes":
     directory = Path(env.subst("$BUILD_DIR")) / "web"
     directory.mkdir(parents=True, exist_ok=True)
+    # lwIP does not expose GET request headers through its static-file API.
+    # Make a checked, build-local copy with a narrow request-routing hook.
+    httpd_source = (source / "apps/http/httpd.c").read_text(encoding="utf-8")
+    old = "            return http_find_file(hs, uri, is_09);"
+    new = ("            return http_find_file(hs, odn_http_encoding_uri(uri, crlf + 2, "
+           "data_len - (size_t)((crlf + 2) - data)), is_09);")
+    if httpd_source.count(old) != 1:
+        raise RuntimeError("Unexpected lwIP HTTP request parser; update gzip routing hook")
+    httpd_source = '#include "http_encoding.h"\n' + httpd_source.replace(old, new)
+    httpd_copy = directory / "httpd.c"
+    if not httpd_copy.exists() or httpd_copy.read_text() != httpd_source:
+        httpd_copy.write_text(httpd_source)
+    env.Append(CPPPATH=[str(Path(env.subst("$PROJECT_DIR")) / "src/starter"),
+                        str(source / "apps/http")])
+    env.BuildSources("$BUILD_DIR/lwip_httpd", str(directory), ["+<httpd.c>"])
     project = Path(env.subst("$PROJECT_DIR"))
     html = (project / "webui/index.html").read_text(encoding="ascii")
     # Minify only the inline JavaScript; retain the readable source and all
@@ -39,15 +54,24 @@ if env.GetProjectOption("custom_odn_web", "no").lower() == "yes":
     minified = subprocess.run(["node", str(terser), "--compress", "--mangle"],
                               input=script, text=True, capture_output=True, check=True).stdout
     html = before + start + minified + end + after
-    response = (
-        "HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
-        f"Content-Length: {len(html)}\r\nConnection: close\r\n\r\n{html}"
-    )
-    quoted = "\n".join(json.dumps(line) for line in response.splitlines(keepends=True))
-    crypto = (Path(env.subst("$PROJECT_DIR")) / "webui/crypto-js.min.js").read_text(encoding="ascii")
-    crypto_response = ("HTTP/1.0 200 OK\r\nContent-Type: application/javascript\r\n"
-                       f"Content-Length: {len(crypto)}\r\nConnection: close\r\n\r\n{crypto}")
-    crypto_quoted = "\n".join(json.dumps(line) for line in crypto_response.splitlines(keepends=True))
+    def c_bytes(data):
+        return "\n".join("    " + ", ".join(f"0x{byte:02x}" for byte in data[i:i+16]) + ","
+                         for i in range(0, len(data), 16))
+
+    def response(body, content_type):
+        compressed = gzip.compress(body, compresslevel=9, mtime=0)
+        header = ("HTTP/1.0 200 OK\r\n" + f"Content-Type: {content_type}\r\n" +
+                  "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n" +
+                  f"Content-Length: {len(compressed)}\r\nConnection: close\r\n\r\n")
+        return header.encode("ascii") + compressed
+
+    page = response(html.encode("ascii"), "text/html; charset=utf-8")
+    crypto = (project / "webui/crypto-js.min.js").read_bytes()
+    crypto_response = response(crypto, "application/javascript")
+    error_body = b"This interface requires a client that supports gzip.\n"
+    error_response = (b"HTTP/1.0 406 Not Acceptable\r\nContent-Type: text/plain; charset=utf-8\r\n"
+                      b"Vary: Accept-Encoding\r\nConnection: close\r\nContent-Length: " +
+                      str(len(error_body)).encode("ascii") + b"\r\n\r\n" + error_body)
     generated = directory / "starter_fsdata.h"
     paths = ("index", "ports", "scenes", "network", "diagnostics", "security", "maintenance")
     entries = []
@@ -55,21 +79,31 @@ if env.GetProjectOption("custom_odn_web", "no").lower() == "yes":
         previous = "NULL" if i == 0 else f"&file_{i-1}"
         entries.append(f'''static const unsigned char path_{i}[] = "/{path}.html";
 static const struct fsdata_file file_{i} = {{
-    .next = {previous}, .name = path_{i}, .data = page, .len = sizeof(page) - 1,
+    .next = {previous}, .name = path_{i}, .data = page, .len = sizeof(page),
     .flags = FS_FILE_FLAGS_HEADER_INCLUDED,
 }};''')
-    contents = f"""static const unsigned char page[] =
-{quoted};
+    contents = f"""static const unsigned char page[] = {{
+{c_bytes(page)}
+}};
 {chr(10).join(entries)}
 static const unsigned char crypto_path[] = "/crypto.js";
-static const unsigned char crypto_page[] =
-{crypto_quoted};
+static const unsigned char crypto_page[] = {{
+{c_bytes(crypto_response)}
+}};
 static const struct fsdata_file crypto_file = {{
     .next = &file_{len(paths)-1}, .name = crypto_path, .data = crypto_page,
-    .len = sizeof(crypto_page) - 1, .flags = FS_FILE_FLAGS_HEADER_INCLUDED,
+    .len = sizeof(crypto_page), .flags = FS_FILE_FLAGS_HEADER_INCLUDED,
 }};
-#define FS_ROOT (&crypto_file)
-#define FS_NUMFILES {len(paths)+1}
+static const unsigned char error_path[] = "/odn-encoding-unsupported";
+static const unsigned char error_page[] = {{
+{c_bytes(error_response)}
+}};
+static const struct fsdata_file error_file = {{
+    .next = &crypto_file, .name = error_path, .data = error_page,
+    .len = sizeof(error_page), .flags = FS_FILE_FLAGS_HEADER_INCLUDED,
+}};
+#define FS_ROOT (&error_file)
+#define FS_NUMFILES {len(paths)+2}
 """
     if not generated.exists() or generated.read_text() != contents:
         generated.write_text(contents)

@@ -30,6 +30,7 @@
 #include "../starter/sacn_router.h"
 #include "../starter/switches.h"
 #include "../starter/input.h"
+#include "../starter/identify.h"
 #include "../starter/network_address.h"
 #include "odn_artnet_identity.h"
 
@@ -229,6 +230,25 @@ static bool start_mac(void)
     return true;
 }
 
+#ifdef ODN_DEBUG
+/* Sample descriptor ownership; DMA can change it between samples. */
+static void debug_sample_descriptors(void)
+{
+    uint32_t desc = RxBD, rx = 0, tx = 0;
+    for (unsigned i = 0; i < RX_SLOTS; ++i) {
+        if (!(ETH_DES0(desc) & ETH_RDES0_OWN)) ++rx;
+        desc = ETH_DES3(desc);
+    }
+    desc = TxBD;
+    for (unsigned i = 0; i < TX_SLOTS; ++i) {
+        if (ETH_DES0(desc) & ETH_TDES0_OWN) ++tx;
+        desc = ETH_DES3(desc);
+    }
+    if (rx > odn_debug_report.rx_descriptor_peak) odn_debug_report.rx_descriptor_peak = rx;
+    if (tx > odn_debug_report.tx_descriptor_peak) odn_debug_report.tx_descriptor_peak = tx;
+}
+#endif
+
 static err_t send_frame(struct netif *interface, struct pbuf *packet)
 {
     (void)interface;
@@ -252,6 +272,9 @@ static err_t send_frame(struct netif *interface, struct pbuf *packet)
     ETH_DMASR = ETH_DMASR_TBUS;
     ETH_DMATPDR = 1;
     ++odn_diagnostics.tx_frames;
+#ifdef ODN_DEBUG
+    debug_sample_descriptors();
+#endif
     return ERR_OK;
 }
 
@@ -268,6 +291,9 @@ static void retry_pending_transmit(void)
 
 static void receive_frames(void)
 {
+#ifdef ODN_DEBUG
+    debug_sample_descriptors();
+#endif
     for (unsigned int i = 0; i < RX_SLOTS; ++i) {
         const uint32_t descriptor = RxBD;
         const uint32_t status = ETH_DES0(descriptor);
@@ -360,6 +386,7 @@ int main(void)
     starter_config_load();
     starter_check_reset_button();
     starter_switches_init(sys_now());
+    starter_identify_init();
     use_dhcp = starter_config.dhcp != 0;
     if (starter_config.auto_mode) {
         uint8_t mac[6];

@@ -21,8 +21,9 @@ struct node_config {
 
 extern struct node_config starter_config;
 extern struct odn_port_config starter_port_settings[STARTER_PORT_COUNT];
-/* Each saved scene has a leading DMX start code followed by 512 channels. */
-extern uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+/* Returns 512 flash-backed levels, or NULL for the default blackout scene.
+ * The pointer is borrowed until the next configuration save or reset. */
+const uint8_t *starter_scene_levels(unsigned port);
 extern struct odn_security_config starter_security;
 bool starter_port_settings_valid(const struct odn_port_config *ports);
 bool starter_port_settings_save(const struct odn_port_config *ports);

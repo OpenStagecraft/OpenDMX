@@ -47,6 +47,7 @@ struct config_record_v4 {
     uint32_t crc;
     uint16_t commit;
 };
+_Static_assert(offsetof(struct config_record_v3, scenes) == offsetof(struct config_record_v4, scenes), "scene layout changed");
 _Static_assert(offsetof(struct config_record_v2, crc) == 96, "schema 2 layout");
 _Static_assert(offsetof(struct config_record_v2, commit) == 100, "schema 2 commit layout");
 _Static_assert(sizeof(struct config_record_v4) <= ODN_FLASH_PAGE, "configuration exceeds Flash page");
@@ -58,7 +59,7 @@ static const struct node_config defaults = {
 
 struct node_config starter_config;
 struct odn_port_config starter_port_settings[STARTER_PORT_COUNT];
-uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+static bool default_scenes;
 struct odn_security_config starter_security;
 static uint32_t active_page;
 static uint32_t generation;
@@ -202,68 +203,123 @@ void starter_config_load(void)
     starter_config = latest ? latest->config : defaults;
     generation = latest ? latest->generation : 0;
     port_defaults(starter_port_settings);
-    memset(starter_scenes, 0, sizeof starter_scenes);
+    default_scenes = false;
     memset(&starter_security, 0, sizeof starter_security);
     if (latest && (latest->schema == CONFIG_SCHEMA || latest->schema == CONFIG_SCHEMA_SCENES || latest->schema == CONFIG_SCHEMA_PORTS)) {
         const struct config_record_v2 *record = (const struct config_record_v2 *)latest;
         (void)odn_port_configs_decode(starter_port_settings, STARTER_PORT_COUNT,
                                       record->ports, sizeof record->ports);
-        if (latest->schema == CONFIG_SCHEMA || latest->schema == CONFIG_SCHEMA_SCENES) {
-            const struct config_record_v3 *current = (const struct config_record_v3 *)latest;
-            for (unsigned i = 0; i < STARTER_PORT_COUNT; ++i)
-                memcpy(starter_scenes[i] + 1, current->scenes[i], 512);
-        }
         if (latest->schema == CONFIG_SCHEMA)
             starter_security = ((const struct config_record_v4 *)latest)->security;
     }
 }
 
-static bool save_all(const struct node_config *config, const struct odn_port_config *ports,
-                     unsigned scene_port, const uint8_t *scene, const struct odn_security_config *security)
+/* The active committed record is stable until the next save. Flash writes
+ * quiesce lighting and keep the active page until the new record is committed. */
+const uint8_t *starter_scene_levels(unsigned port)
 {
-    if (!starter_config_valid(config) || !starter_port_settings_valid(ports) || !odn_security_valid(security)) {
+    if (port >= STARTER_PORT_COUNT || !active_page || default_scenes) return NULL;
+    const struct config_record_v3 *record = (const struct config_record_v3 *)active_page;
+    if (record->schema != CONFIG_SCHEMA_SCENES && record->schema != CONFIG_SCHEMA) return NULL;
+    return record->scenes[port];
+}
+
+/* The prefix has the deployed schema-4 layout through the first scene. */
+struct config_prefix {
+    uint32_t schema, generation;
+    struct node_config config;
+    uint8_t ports[PORT_BYTES];
+    uint8_t reserved[2];
+};
+_Static_assert(sizeof(struct config_prefix) == offsetof(struct config_record_v4, scenes), "config prefix layout");
+_Static_assert(offsetof(struct config_record_v4, security) % 2 == 0, "security alignment");
+
+static const uint8_t zero_scene_chunk[64];
+
+static bool equal_scene(const uint8_t *stored, const uint8_t *levels)
+{
+    if (levels) return memcmp(stored, levels, 512) == 0;
+    for (unsigned i = 0; i < 512; ++i) if (stored[i]) return false;
+    return true;
+}
+
+static bool write_scene(uint32_t address, const uint8_t *levels)
+{
+    if (levels) return odn_flash_write(address, levels, 512);
+    for (unsigned offset = 0; offset < 512; offset += sizeof zero_scene_chunk)
+        if (!odn_flash_write(address + offset, zero_scene_chunk, sizeof zero_scene_chunk)) return false;
+    return true;
+}
+
+static bool save_all(const struct node_config *config, const struct odn_port_config *ports,
+                     unsigned scene_port, const uint8_t *scene, const struct odn_security_config *security,
+                     bool force_write)
+{
+    if (!starter_config_valid(config) || !starter_port_settings_valid(ports) || !odn_security_valid(security))
         return false;
+    /* Never propagate scenes from a record that became corrupt after boot. */
+    bool current_valid = false;
+    if (active_page && !default_scenes) {
+        current_valid = page_valid(active_page);
+        if (!current_valid) return false;
     }
     const uint32_t page = active_page == ODN_CONFIG_A ? ODN_CONFIG_B : ODN_CONFIG_A;
-    struct config_record_v4 record = {
-        .schema = CONFIG_SCHEMA,
-        .generation = generation + 1,
-        .config = *config,
-        .commit = ODN_COMMITTED,
-    };
-    if (odn_port_configs_encode(record.ports, sizeof record.ports, ports, STARTER_PORT_COUNT) != sizeof record.ports)
+    struct config_prefix prefix = { .schema = CONFIG_SCHEMA, .generation = generation + 1, .config = *config };
+    const struct odn_security_config saved_security = *security;
+    if (odn_port_configs_encode(prefix.ports, sizeof prefix.ports, ports, STARTER_PORT_COUNT) != sizeof prefix.ports)
         return false;
-    for (unsigned i = 0; i < STARTER_PORT_COUNT; ++i)
-        memcpy(record.scenes[i], scene && i == scene_port ? scene : starter_scenes[i] + 1, 512);
-    record.security = *security;
-    record.crc = odn_crc32(&record, offsetof(struct config_record_v4, crc));
-    if (!odn_flash_erase(page) ||
-        !odn_flash_write(page, &record, offsetof(struct config_record_v4, commit)) ||
-        !odn_flash_write(page + offsetof(struct config_record_v4, commit), &record.commit, sizeof(record.commit))) {
-        return false;
+    const uint8_t *levels[STARTER_PORT_COUNT];
+    for (unsigned i = 0; i < STARTER_PORT_COUNT; ++i) {
+        levels[i] = scene && i == scene_port ? scene : starter_scene_levels(i);
+        /* A caller might retain a stale borrowed scene pointer across saves. */
+        uintptr_t source = (uintptr_t)levels[i];
+        if (source && source < (uintptr_t)page + ODN_FLASH_PAGE && source + 512 > page) return false;
     }
+    const struct config_record_v4 *current = (const struct config_record_v4 *)active_page;
+    if (!force_write && current_valid && current->schema == CONFIG_SCHEMA &&
+        memcmp(&current->config, &prefix.config, sizeof prefix.config) == 0 &&
+        memcmp(current->ports, prefix.ports, sizeof prefix.ports) == 0 &&
+        memcmp(&current->security, &saved_security, sizeof saved_security) == 0) {
+        bool unchanged = true;
+        for (unsigned i = 0; i < STARTER_PORT_COUNT; ++i)
+            if (!equal_scene(current->scenes[i], levels[i])) unchanged = false;
+        if (unchanged) return true;
+    }
+    /* Keep the old committed page intact. Each flash program verifies its
+     * halfwords. CRC is calculated from the new page, and its commit marker is
+     * written last. Flash reads stall during erase/program on this MCU. */
+    if (!odn_flash_erase(page) || !odn_flash_write(page, &prefix, sizeof prefix)) return false;
+    for (unsigned i = 0; i < STARTER_PORT_COUNT; ++i)
+        if (!write_scene(page + offsetof(struct config_record_v4, scenes) + i * 512, levels[i])) return false;
+    if (!odn_flash_write(page + offsetof(struct config_record_v4, security), &saved_security, sizeof saved_security))
+        return false;
+    const uint32_t crc = odn_crc32((const void *)page, offsetof(struct config_record_v4, crc));
+    const uint16_t commit = ODN_COMMITTED;
+    if (!odn_flash_write(page + offsetof(struct config_record_v4, crc), &crc, sizeof crc) ||
+        !odn_flash_write(page + offsetof(struct config_record_v4, commit), &commit, sizeof commit) ||
+        !page_valid(page)) return false;
     active_page = page;
-    generation = record.generation;
+    default_scenes = false;
+    generation = prefix.generation;
     return true;
 }
 
 bool starter_config_save(const struct node_config *config)
-{ return save_all(config, starter_port_settings, 0, NULL, &starter_security); }
+{ return save_all(config, starter_port_settings, 0, NULL, &starter_security, false); }
 
 bool starter_port_settings_save(const struct odn_port_config *ports)
-{ return save_all(&starter_config, ports, 0, NULL, &starter_security); }
+{ return save_all(&starter_config, ports, 0, NULL, &starter_security, false); }
 
 bool starter_scene_save(unsigned port, const uint8_t levels[512])
 {
     if (port >= STARTER_PORT_COUNT || !levels ||
-        !save_all(&starter_config, starter_port_settings, port, levels, &starter_security)) return false;
-    memcpy(starter_scenes[port] + 1, levels, 512);
+        !save_all(&starter_config, starter_port_settings, port, levels, &starter_security, false)) return false;
     return true;
 }
 
 bool starter_security_save(const struct odn_security_config *security)
 {
-    if (!security || !save_all(&starter_config, starter_port_settings, 0, NULL, security)) return false;
+    if (!security || !save_all(&starter_config, starter_port_settings, 0, NULL, security, false)) return false;
     starter_security = *security;
     return true;
 }
@@ -280,9 +336,9 @@ void starter_check_reset_button(void)
             const uint32_t previous = active_page;
             starter_config = defaults;
             port_defaults(starter_port_settings);
-            memset(starter_scenes, 0, sizeof starter_scenes);
+            default_scenes = true;
             memset(&starter_security, 0, sizeof starter_security);
-            if (starter_config_save(&defaults) && previous != 0) {
+            if (save_all(&defaults, starter_port_settings, 0, NULL, &starter_security, true) && previous != 0) {
                 odn_flash_erase(previous);
             }
             return;

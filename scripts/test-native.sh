@@ -12,6 +12,7 @@ base_flags='-std=c11 -Wall -Wextra -Werror'
 
 python3 tests/model_tooling_test.py
 $cc $flags -Itests/stubs -Iinclude tests/board_profile_test.c -o "$test_dir/board-profile"
+$cc $flags -Itests/stubs -Iinclude -Isrc/starter tests/identify_test.c src/starter/identify.c -o "$test_dir/identify"
 if $cc $base_flags -Itests/stubs -Iinclude '-DODN_BOARD_HEADER="boards/unsupported_four.h"' tests/board_profile_test.c -o "$test_dir/unsupported-board" 2>"$test_dir/unsupported-board.log"; then
     echo "unsupported four-port board unexpectedly compiled" >&2; exit 1
 fi
@@ -42,10 +43,12 @@ $cc $flags -Itests/stubs -Iinclude -Isrc/starter tests/switches_test.c src/start
 mbed_flags='-DMBEDTLS_CONFIG_FILE="odn_mbedtls_config.h" -Ithird_party/mbedtls/include -Ithird_party/mbedtls/library'
 mbed_sources='src/starter/security.c third_party/mbedtls/library/sha256.c third_party/mbedtls/library/platform_util.c third_party/mbedtls/library/constant_time.c'
 $cc $flags $mbed_flags -Iinclude -Isrc/starter tests/security_test.c $mbed_sources -o "$test_dir/security"
+$cc $flags $mbed_flags -ffunction-sections -fdata-sections -Wno-int-to-pointer-cast -Itests/stubs -Iinclude -Isrc/starter tests/config_capacity_test.c -Wl,--gc-sections -o "$test_dir/config-capacity"
 $cc $flags $mbed_flags -Wno-int-to-pointer-cast -Itests/stubs -Iinclude -Isrc/starter tests/config_persistence_test.c src/starter/config.c src/starter/port_config.c src/starter/port_config_codec.c $mbed_sources -o "$test_dir/config-persistence"
 $cc $flags -Wno-int-to-pointer-cast -Itests/stubs -Iinclude -Isrc/bootloader tests/bootloader_install_test.c src/bootloader/install.c -o "$test_dir/bootloader-install"
 $cc $flags -Isrc/dmx tests/rx_engine_test.c src/dmx/rx_engine.c -o "$test_dir/rx"
 $cc $flags -Isrc/dmx tests/rx_uart_events_test.c src/dmx/rx_uart_events.c -o "$test_dir/rx-uart-events"
-for test in board-profile c-heap heap-bounds event refresh refresh-engine output dual-output starter-lighting artnet artnet-encode network-address input-forward phy-reset artnet-route artnet-sources sacn sacn-encode sacn-sources port-config direction port-codec switch-debounce switches security config-persistence bootloader-install rx rx-uart-events; do
+$cc $flags -DODN_DEBUG -Isrc/dmx tests/rx_uart_events_test.c src/dmx/rx_uart_events.c -o "$test_dir/rx-uart-debug"
+for test in board-profile identify c-heap heap-bounds event refresh refresh-engine output dual-output starter-lighting artnet artnet-encode network-address input-forward phy-reset artnet-route artnet-sources sacn sacn-encode sacn-sources port-config direction port-codec switch-debounce switches security config-capacity config-persistence bootloader-install rx rx-uart-events rx-uart-debug; do
     "$test_dir/$test"
 done

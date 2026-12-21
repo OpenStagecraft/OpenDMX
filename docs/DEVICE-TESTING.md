@@ -59,3 +59,17 @@ python3 scripts/check-dual-dmx.py --send-target 10.0.0.235 \
 ```
 
 Specify the opposite node, local interface, source address and universe mapping when testing in reverse. The check requires at least one full match per port and reports all captures and matches; unmatched frames can include a prior held value while the new source takes effect. Packet counts are observations, not a measure of loss-free operation, and this check does not measure DMX waveform timing.
+
+## Developer telemetry
+
+The `artnet_dmx2_debug` build enables `ODN_DEBUG`, adds the `-debug` version suffix, and exposes read-only `/api/debug.json`. The normal build does not expose this endpoint. The existing normal diagnostics remain available in both builds. These counters are for engineering measurements and add interrupt and polling overhead; results do not establish timing for the normal release build.
+
+The debug endpoint reports lwIP pbuf pool current, lifetime peak and allocation errors; sampled RX/TX Ethernet descriptor peaks; and, for each currently active input, the DMX event-queue peak and raw UART noise, overrun and framing flags plus deferred framing errors. Raw framing flags can accompany an ordinary BREAK and must not be treated as errors by themselves. The queue holds at most 1,023 events; its peak and the UART counters reset whenever input on that port restarts. An inactive input returns `active: false` with zero counters, not a retained history. Descriptor peaks are sampled and can miss short bursts. All peaks are since startup or the most recent port restart, not necessarily the current test.
+
+To include the endpoint in the soak, install the debug build using the matching model's update package and run:
+
+```sh
+python3 scripts/soak-mixed.py --debug-telemetry --log soak-debug.jsonl
+```
+
+The flag requires the debug endpoint at preflight and polls it separately during the run. Debug polling increases management traffic. Reports include a debug snapshot each minute, plus baseline and latest snapshots in the final report; they are not a history of every peak across port restarts.

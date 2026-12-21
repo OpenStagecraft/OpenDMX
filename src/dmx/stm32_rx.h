@@ -7,6 +7,13 @@
 struct odn_stm32_rx_stats {
     uint32_t breaks, frames, invalid_frames, uart_errors, overflows, queue_overflows;
 };
+#ifdef ODN_DEBUG
+struct odn_rx_debug_stats {
+    uint32_t raw_noise, raw_overrun, raw_framing, deferred_framing;
+    uint16_t queue_peak;
+};
+bool odn_stm32_rx_get_debug(unsigned port, struct odn_rx_debug_stats *stats);
+#endif
 /* Caller must stop the output and its routing before starting reception.
  * All calls except the UART ISR are serialized in the main context. */
 bool odn_stm32_rx_start(unsigned port, odn_rx_frame_fn deliver, void *ctx);

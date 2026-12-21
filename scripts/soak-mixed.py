@@ -126,6 +126,7 @@ def main():
     parser.add_argument('--timeout', type=float, default=5, help='HTTP and stock preflight timeout in seconds')
     parser.add_argument('--duration-seconds', type=float, help='optional timed run; default runs until interrupted')
     parser.add_argument('--log', help='append JSON-line reports to this file as well as printing them')
+    parser.add_argument('--debug-telemetry', action='store_true', help='poll developer-only /api/debug.json (requires a debug build)')
     args = parser.parse_args()
     if not 25 <= args.interval_ms <= 1000 or args.poll_seconds < 1 or args.report_seconds < 1 or args.timeout <= 0:
         parser.error('interval must be 25–1000 ms; poll/report intervals must be at least 1 second and timeout positive')
@@ -149,6 +150,7 @@ def main():
         validate_development(ports, args)
         config, _ = read_json(client, base, '/api/config.json', args.timeout)
         baseline, _ = read_json(client, base, '/api/diagnostics.json', args.timeout)
+        debug_baseline = read_json(client, base, '/api/debug.json', args.timeout)[0] if args.debug_telemetry else None
         check_stock(sock, args)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
         sock.close()
@@ -166,6 +168,9 @@ def main():
                   'maximum_lwip_heap': baseline.get('lwip_heap_peak'),
                   'maximum_c_heap': baseline.get('c_heap_peak'), 'polls': 0,
                   'http_errors': collections.Counter(), 'max_http_seconds': 0.0}
+    if args.debug_telemetry:
+        diagnostic['debug_baseline'] = debug_baseline
+        diagnostic['debug_latest'] = debug_baseline
     previous = baseline
     started = time.monotonic()
     warmup_until = started + 3.0
@@ -233,6 +238,14 @@ def main():
             except Exception as error:
                 with lock:
                     diagnostic['http_errors'][type(error).__name__] += 1
+            if args.debug_telemetry:
+                try:
+                    debug_current, _ = read_json(client, base, '/api/debug.json', args.timeout)
+                    with lock:
+                        diagnostic['debug_latest'] = debug_current
+                except Exception as error:
+                    with lock:
+                        diagnostic['http_errors']['debug:' + type(error).__name__] += 1
 
     def signal_stop(signum, frame):
         del signum, frame
@@ -290,7 +303,8 @@ def main():
                             'current_silence_seconds': [round(max(0, time.monotonic() - (t or warmup_until)), 3) for t in last_frame],
                             'minimum_sampled_gap': diagnostic['minimum_sampled_gap'],
                             'maximum_lwip_heap': diagnostic['maximum_lwip_heap'],
-                            'maximum_c_heap': diagnostic['maximum_c_heap']})
+                            'maximum_c_heap': diagnostic['maximum_c_heap'],
+                            **({'debug': diagnostic.get('debug_latest')} if args.debug_telemetry else {})})
                     interval.clear()
                 next_report = time.monotonic() + args.report_seconds
     finally:

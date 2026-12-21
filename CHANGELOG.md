@@ -1,7 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.3 — 2026-12-21
 
+- Add an Overview identification-light toggle and a temporary, password-protected control API when enabled.
+- Keep an active DMX receiver configured as input when a management save resumes other ports.
+- Add developer-gated UART, DMX queue, Ethernet descriptor and pbuf pool telemetry, with optional soak reporting.
+- Write configuration records incrementally, reducing save-time stack allocation while preserving redundant records.
+- Compress the built web interface and JavaScript with gzip, with explicit rejection handling for incompatible clients.
+- Read saved scene levels from the committed flash record and reuse one temporary frame, reducing static RAM on the current board.
+- Avoid erasing and rewriting unchanged configuration records; factory reset still forces a fresh commit.
+- Measure flash, RAM and configuration storage options for multi-model support.
+- Widen port-configuration controls so the switch identification action remains readable.
+- Check firmware ELF model identities and binary contents before packaging, preventing accidental cross-model artifacts.
+- Extend interrupted update and configuration recovery checks.
+- Record the current and projected four-port configuration storage requirements in a native layout check.
+- Include application and bootloader build objects and relinking guidance in release packages.
 - Organize general documentation separately from model-specific installation, development, photographs and release notes.
 - Clarify that existing nodes need only the matching `.odn` update, and that stock firmware and stock recovery are unavailable from the project.
 - Select model IDs, memory layouts, build environments, dependencies and packaging parameters from shared PlatformIO profiles; generate the release matrix from those profiles.

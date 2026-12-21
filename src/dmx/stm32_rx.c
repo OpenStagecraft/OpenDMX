@@ -11,6 +11,9 @@ struct rx_port {
     uint16_t rx_pin, enable_pin;
     uint8_t irq;
     volatile uint16_t queue[QUEUE_SIZE], head, tail;
+#ifdef ODN_DEBUG
+    volatile uint16_t queue_peak;
+#endif
     volatile uint32_t queue_overflows;
     volatile uint32_t last_event_ms;
     volatile bool queue_failed;
@@ -33,6 +36,10 @@ static void enqueue(void *ctx, uint16_t event)
     p->queue[p->head] = event;
     __asm__ volatile ("dmb" ::: "memory");
     p->head = next;
+#ifdef ODN_DEBUG
+    uint16_t used = (uint16_t)((next + QUEUE_SIZE - p->tail) % QUEUE_SIZE);
+    if (used > p->queue_peak) p->queue_peak = used;
+#endif
 }
 bool odn_stm32_rx_start(unsigned port, odn_rx_frame_fn deliver, void *ctx)
 {
@@ -47,7 +54,10 @@ bool odn_stm32_rx_start(unsigned port, odn_rx_frame_fn deliver, void *ctx)
     gpio_set_mode(p->data_port, GPIO_MODE_INPUT, GPIO_CNF_INPUT_FLOAT, p->rx_pin);
     rcc_periph_reset_pulse(port == 0 ? RST_USART1 : RST_USART2);
     p->head = p->tail = 0; p->queue_failed = false; p->queue_overflows = 0; p->last_event_ms = sys_now();
-    p->uart_events.pending_framing = false;
+    p->uart_events = (struct odn_rx_uart_events){0};
+#ifdef ODN_DEBUG
+    p->queue_peak = 0;
+#endif
     odn_rx_init(&p->engine, deliver, ctx);
     usart_set_baudrate(p->uart, 250000); usart_set_databits(p->uart, 8);
     usart_set_stopbits(p->uart, USART_STOPBITS_2); usart_set_parity(p->uart, USART_PARITY_NONE);
@@ -144,3 +154,16 @@ bool odn_stm32_rx_get_stats(unsigned port, struct odn_stm32_rx_stats *stats)
         p->engine.invalid_frames, p->engine.errors, p->engine.overflows, p->queue_overflows };
     return true;
 }
+
+#ifdef ODN_DEBUG
+bool odn_stm32_rx_get_debug(unsigned port, struct odn_rx_debug_stats *stats)
+{
+    if (port >= BOARD_DMX_PORT_COUNT || !stats || !ports[port].active) return false;
+    struct rx_port *p = &ports[port];
+    uint32_t mask = cm_mask_interrupts(1);
+    *stats = (struct odn_rx_debug_stats){ p->uart_events.raw_noise, p->uart_events.raw_overrun,
+        p->uart_events.raw_framing, p->uart_events.deferred_framing, p->queue_peak };
+    cm_mask_interrupts(mask);
+    return true;
+}
+#endif

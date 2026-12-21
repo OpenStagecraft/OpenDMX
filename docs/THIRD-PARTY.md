@@ -1,6 +1,6 @@
 # Third-party notices
 
-The firmware uses [lwIP 2.2.1](https://savannah.nongnu.org/projects/lwip/) and [libopencm3](https://libopencm3.org/). Their included license texts are [lwIP](LWIP-LICENSE.txt), [libopencm3 LGPL 3.0](LIBOPENCM3-LGPL-3.0.txt), and [GPL 3.0](GPL-3.0.txt). Release packaging and obligations for linked libraries still require review.
+The firmware uses [lwIP 2.2.1](https://savannah.nongnu.org/projects/lwip/) and [libopencm3](https://libopencm3.org/). Their included license texts are [lwIP](LWIP-LICENSE.txt), [libopencm3 LGPL 3.0](LIBOPENCM3-LGPL-3.0.txt), and [GPL 3.0](GPL-3.0.txt). Release ZIPs include these notices and source/build materials; applicability and relinking sufficiency still require review.
 
 The optional management password feature uses Mbed TLS 3.6.8 SHA-256 and utility code under the Apache License 2.0; see [its license](https://github.com/OpenStagecraft/OpenDMX/blob/main/third_party/mbedtls/LICENSE). The browser uses CryptoJS 4.2.0 under the MIT license; see [its license](https://github.com/OpenStagecraft/OpenDMX/blob/main/third_party/crypto-js/LICENSE). The minified browser bundle is built from the included CryptoJS source files.
 
@@ -8,7 +8,7 @@ The build uses Terser to minify the project's inline JavaScript; Terser and its 
 
 ## Distribution review (2026-12-19)
 
-This is a technical inventory for review, not a legal opinion. The local alpha.5 artifact directory contains binaries, an installation image, checksums and a short README; it does not include these third-party licenses, accompanying source or relink materials. It is not a complete distribution package.
+This is a technical inventory for review, not a legal opinion. The older local alpha.5 artifact directory lacked the accompanying licenses and build materials. Current release packages include notices, sources, application and bootloader objects, and [relinking guidance](RELINKING.md); standalone update downloads and the completeness of the proposed relinking route still need review.
 
 - **libopencm3:** The bootloader and application statically link the LGPL-3.0-or-later library. On distribution, include the LGPL and GPL texts and the required notices; provide the relevant library source and an appropriate way to relink the application with a modified library, such as the corresponding application source with build/link materials or suitable object files. Preserve permissions to modify the library and reverse-engineer for debugging those modifications. LGPL section 4(e) may also require installation information for a covered User Product. Confirm applicability and whether the exact build/source package satisfies the terms. See [upstream license](https://github.com/libopencm3/libopencm3) and [LGPL text](https://raw.githubusercontent.com/libopencm3/libopencm3/master/COPYING.LGPL3).
 - **lwIP and bundled PolarSSL SHA-1:** Their permissive licenses require retaining copyright notices, conditions and disclaimers in source, and reproducing them in documentation or other materials accompanying binaries. Avoid implying the named authors endorse the product. See [lwIP license](https://github.com/lwip-tcpip/lwip/blob/STABLE-2_2_1_RELEASE/COPYING) and the PolarSSL notice below.

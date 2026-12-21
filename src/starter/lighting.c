@@ -17,7 +17,23 @@ struct lighting_port {
 };
 static struct lighting_port ports[BOARD_DMX_PORT_COUNT];
 static const uint8_t zeros[513] = {0};
-static uint8_t test_frame[513];
+/* Lighting calls are serialized in the main context; output_update copies the
+ * borrowed frame before returning. No DMA or interrupt retains this buffer. */
+static uint8_t transient_frame[513];
+static const uint8_t *test_frame(void)
+{
+    transient_frame[0] = 0;
+    memset(transient_frame + 1, 64, 512);
+    return transient_frame;
+}
+static const uint8_t *scene_frame(unsigned port)
+{
+    const uint8_t *levels = starter_scene_levels(port);
+    if (!levels) return zeros;
+    transient_frame[0] = 0;
+    memcpy(transient_frame + 1, levels, 512);
+    return transient_frame;
+}
 static bool flash_active, defaults_initialized;
 static void init_defaults(void)
 {
@@ -29,7 +45,6 @@ static void init_defaults(void)
         ports[i].loss_timeout_ms = timeout[i]; ports[i].loss = blackout[i] ? ODN_PORT_BLACKOUT : ODN_PORT_HOLD;
         ports[i].slots = 512; ports[i].refresh_us = 25000;
     }
-    memset(test_frame + 1, 64, 512); /* Fixed 25% level on every channel. */
     defaults_initialized = true;
 }
 static bool submit(void *ctx, const uint8_t *frame, size_t size)
@@ -39,9 +54,9 @@ static void resume_tx(void *ctx) { odn_stm32_tx_resume(((struct lighting_port *)
 static enum odn_event_tx_state status(void *ctx) { return odn_stm32_tx_status(((struct lighting_port *)ctx)->index); }
 static const struct odn_output_io io = { submit, pause_tx, resume_tx, status };
 static const uint8_t *switch_frame(const struct lighting_port *p)
-{ return p->switch_scene ? starter_scenes[p->index] : p->switch_test ? test_frame : NULL; }
+{ return p->switch_scene ? scene_frame(p->index) : p->switch_test ? test_frame() : NULL; }
 static const uint8_t *loss_frame(const struct lighting_port *p)
-{ return p->loss == ODN_PORT_SCENE ? starter_scenes[p->index] : zeros; }
+{ return p->loss == ODN_PORT_SCENE ? scene_frame(p->index) : zeros; }
 static bool enable_output(unsigned port)
 {
     struct lighting_port *p = &ports[port];
@@ -149,7 +164,7 @@ static void switch_pattern(unsigned port, bool active, bool scene)
     bool *selected = scene ? &p->switch_scene : &p->switch_test;
     if (*selected == active) return;
     if (active) {
-        if (!enable_output(port) || !odn_output_update(&p->output, scene ? starter_scenes[port] : test_frame,
+        if (!enable_output(port) || !odn_output_update(&p->output, scene ? scene_frame(port) : test_frame(),
                                                        (size_t)p->slots + 1)) return;
         *selected = true;
     } else {
@@ -170,7 +185,7 @@ void starter_lighting_scene_changed(unsigned port)
     if (!p->initialized || !p->output.enabled) return;
     if (p->switch_scene || (p->loss_latched && p->loss == ODN_PORT_SCENE &&
                             !p->switch_test && !p->switch_blackout))
-        (void)odn_output_update(&p->output, starter_scenes[port], (size_t)p->slots + 1);
+        (void)odn_output_update(&p->output, scene_frame(port), (size_t)p->slots + 1);
 }
 void starter_lighting_disable(unsigned port)
 {
@@ -185,9 +200,11 @@ void starter_lighting_service(uint32_t now_ms)
         struct lighting_port *p = &ports[i];
         if (!p->initialized) continue;
         if (!flash_active && p->output.enabled && p->seen_data && p->loss != ODN_PORT_HOLD && !p->loss_latched &&
-            (int32_t)(now_ms - p->last_data_ms) >= (int32_t)p->loss_timeout_ms &&
-            odn_output_update(&p->output, switch_frame(p) ? switch_frame(p) : p->switch_blackout ? zeros : loss_frame(p),
-                              p->frame_length)) p->loss_latched = true;
+            (int32_t)(now_ms - p->last_data_ms) >= (int32_t)p->loss_timeout_ms) {
+            const uint8_t *override = switch_frame(p);
+            if (odn_output_update(&p->output, override ? override : p->switch_blackout ? zeros : loss_frame(p),
+                                  p->frame_length)) p->loss_latched = true;
+        }
         odn_output_service(&p->output, now_ms * 1000u);
     }
 }
@@ -200,7 +217,7 @@ void starter_lighting_flash_begin(void)
 {
     flash_active = true;
     for (unsigned i = 0; i < BOARD_DMX_PORT_COUNT; ++i) {
-        if (!ports[i].initialized) continue;
+        if (!ports[i].initialized || !ports[i].output.enabled) continue;
         odn_output_quiesce(&ports[i].output);
         odn_stm32_tx_abort_pause(i);
     }
@@ -210,7 +227,6 @@ void starter_lighting_flash_end(void)
     for (unsigned i = 0; i < BOARD_DMX_PORT_COUNT; ++i) {
         if (!ports[i].initialized) continue;
         odn_output_unquiesce(&ports[i].output);
-        if (!ports[i].output.enabled) odn_stm32_tx_abort_pause(i);
     }
     flash_active = false;
 }

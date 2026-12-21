@@ -44,6 +44,8 @@
 
 /* Both transceivers tie /RE to DE. Low selects receive. The active-low
  * panel switches on PA11 and PD3 are configurable and default to no action. */
+#define BOARD_STA_CLOCK RCC_GPIOA
+#define BOARD_STA_ACTIVE_HIGH 1
 #define BOARD_STA_PORT GPIOA
 #define BOARD_STA_PIN GPIO12
 #define BOARD_RESET_PORT GPIOE

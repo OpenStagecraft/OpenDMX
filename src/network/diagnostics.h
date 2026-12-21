@@ -20,6 +20,7 @@ enum odn_debug_stage { ODN_DEBUG_CLOCKS = 1, ODN_DEBUG_PLL3, ODN_DEBUG_MAC_RESET
                        ODN_DEBUG_STACK, ODN_DEBUG_RUNNING };
 struct odn_debug_report {
     uint32_t stage, phy_id, ipv4, netmask, gateway, dma_status;
+    uint32_t rx_descriptor_peak, tx_descriptor_peak;
 };
 extern volatile struct odn_debug_report odn_debug_report;
 #endif

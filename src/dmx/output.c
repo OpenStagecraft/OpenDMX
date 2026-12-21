@@ -40,7 +40,8 @@ bool odn_output_flash_ready(struct odn_output *o)
 void odn_output_unquiesce(struct odn_output *o)
 {
     if (!o->quiescing) return;
-    o->io->resume(o->ctx);
+    /* A disabled output may share its UART with an active receiver. */
+    if (o->enabled) o->io->resume(o->ctx);
     o->quiescing = false;
     odn_refresh_enable(&o->refresh, o->enabled);
 }

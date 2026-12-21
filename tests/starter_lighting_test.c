@@ -3,22 +3,25 @@
 #include <assert.h>
 #include <stdio.h>
 static enum odn_event_tx_state state[2];
-static unsigned init_count[2], reset_count[2], abort_count[2], sends[2];
+static unsigned init_count[2], reset_count[2], abort_count[2], resume_count[2], sends[2];
 static bool paused[2], aborted[2];
 static uint32_t clock_ms;
 static uint8_t last[2];
-uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+static uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+static bool scenes_available = true;
+const uint8_t *starter_scene_levels(unsigned port)
+{ return scenes_available && port < STARTER_PORT_COUNT ? starter_scenes[port] + 1 : NULL; }
 static size_t last_size[2];
 static uint8_t last_tail[2];
 uint32_t sys_now(void) { return clock_ms; }
 bool odn_stm32_tx_init(unsigned p) { assert(p < 2); ++init_count[p]; state[p] = EVT_IDLE; return true; }
 void odn_stm32_tx_reset(unsigned p) { ++reset_count[p]; state[p] = EVT_GAP; }
 bool odn_stm32_tx_submit(unsigned p, const uint8_t *frame, size_t size)
-{ assert(size >= 2); if (state[p] != EVT_IDLE) return false; last[p] = frame[1]; last_size[p] = size; last_tail[p] = frame[size-1]; ++sends[p]; state[p] = EVT_BREAK; return true; }
+{ assert(size >= 2 && frame[0] == 0); if (state[p] != EVT_IDLE) return false; last[p] = frame[1]; last_size[p] = size; last_tail[p] = frame[size-1]; ++sends[p]; state[p] = EVT_BREAK; return true; }
 enum odn_event_tx_state odn_stm32_tx_status(unsigned p) { return state[p]; }
 void odn_stm32_tx_pause(unsigned p) { paused[p] = true; if (state[p] == EVT_IDLE) state[p] = EVT_PAUSED; }
 void odn_stm32_tx_abort_pause(unsigned p) { ++abort_count[p]; paused[p] = aborted[p] = true; state[p] = EVT_PAUSED; }
-void odn_stm32_tx_resume(unsigned p) { paused[p] = false; if (aborted[p]) { aborted[p] = false; state[p] = EVT_GAP; } else if (state[p] == EVT_PAUSED) state[p] = EVT_IDLE; }
+void odn_stm32_tx_resume(unsigned p) { ++resume_count[p]; paused[p] = false; if (aborted[p]) { aborted[p] = false; state[p] = EVT_GAP; } else if (state[p] == EVT_PAUSED) state[p] = EVT_IDLE; }
 int main(void)
 {
     uint8_t frame[] = {0, 1};
@@ -81,10 +84,18 @@ int main(void)
     starter_lighting_switch_blackout(1, false);
     state[1] = EVT_IDLE; starter_lighting_service(1151); assert(last[1] == 0);
     starter_lighting_disable(1);
+    /* Port 1 may now be receiving: a flash pause must not touch its old TX. */
+    unsigned aborts_before = abort_count[1], resumes_before = resume_count[1];
+    starter_lighting_flash_begin(); starter_lighting_flash_end();
+    assert(abort_count[1] == aborts_before && resume_count[1] == resumes_before && paused[1]);
     starter_lighting_switch_blackout(1, true);
     state[1] = EVT_IDLE; starter_lighting_service(1200);
     assert(paused[1]);
     starter_lighting_switch_blackout(1, false);
+    /* An absent saved scene is blackout without a RAM-backed default. */
+    scenes_available = false; starter_lighting_switch_scene(1, true);
+    state[1] = EVT_IDLE; starter_lighting_service(1225); assert(last[1] == 0);
+    starter_lighting_switch_scene(1, false); scenes_available = true;
     starter_lighting_switch_test(1, true);
     state[1] = EVT_IDLE; starter_lighting_service(1250); assert(last[1] == 64);
     starter_lighting_switch_test(1, false); assert(paused[1]); /* no source: stop output */
@@ -93,9 +104,9 @@ int main(void)
     state[1] = EVT_IDLE; starter_lighting_service(1300); assert(last[1] == 64);
     starter_lighting_switch_test(1, false);
     state[1] = EVT_IDLE; starter_lighting_service(1325); assert(last[1] == 39);
-    starter_scenes[1][1] = 123; starter_lighting_switch_scene(1, true);
+    starter_scenes[1][1] = 123; starter_scenes[1][512] = 88; starter_lighting_switch_scene(1, true);
     starter_scenes[1][1] = 124; starter_lighting_scene_changed(1);
-    state[1] = EVT_IDLE; starter_lighting_service(1350); assert(last[1] == 124);
+    state[1] = EVT_IDLE; starter_lighting_service(1350); assert(last[1] == 124 && last_size[1] == 513 && last_tail[1] == 88);
     starter_lighting_switch_scene(1, false);
     state[1] = EVT_IDLE; starter_lighting_service(1375); assert(last[1] == 39);
     /* A loss scene is black until edited, respects switches, and yields to live data. */
@@ -136,5 +147,14 @@ int main(void)
     starter_lighting_switch_scene(1, false);
     assert(!paused[1]);
     state[1] = EVT_IDLE; starter_lighting_service(2300); assert(last[1] == 64);
+    /* The shared transient buffer must not overwrite either port's queued frame. */
+    starter_lighting_switch_test(1, false);
+    starter_scenes[0][1] = 33; starter_scenes[0][5] = 55;
+    starter_scenes[1][1] = 44; starter_scenes[1][512] = 66;
+    starter_lighting_switch_scene(0, true);
+    starter_lighting_switch_scene(1, true);
+    state[0] = state[1] = EVT_IDLE;
+    starter_lighting_service(2400);
+    assert(last[0] == 33 && last_tail[0] == 55 && last[1] == 44 && last_tail[1] == 66);
     puts("starter lighting checks passed");
 }

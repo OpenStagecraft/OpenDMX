@@ -24,17 +24,21 @@
 #include "../network/sacn_udp.h"
 #include "switches.h"
 #include "input.h"
+#include "identify.h"
+#ifdef ODN_DEBUG
+#include "../dmx/stm32_rx.h"
+#endif
 
 #ifndef ODN_STARTER_VERSION
 #ifdef ODN_DEBUG
-#define ODN_STARTER_VERSION "0.1.0-alpha.2-debug"
+#define ODN_STARTER_VERSION "0.1.0-alpha.3-debug"
 #else
-#define ODN_STARTER_VERSION "0.1.0-alpha.2"
+#define ODN_STARTER_VERSION "0.1.0-alpha.3"
 #endif
 #endif
 
 enum { FORM_LIMIT = 320, UPLOAD_BLOCK = 512 };
-enum request_kind { REQUEST_CONFIG, REQUEST_PORTS, REQUEST_UPDATE, REQUEST_REBOOT, REQUEST_SCENE0, REQUEST_SCENE1, REQUEST_CAPTURE0, REQUEST_CAPTURE1, REQUEST_SECURITY, REQUEST_AUTH_CHECK };
+enum request_kind { REQUEST_CONFIG, REQUEST_PORTS, REQUEST_UPDATE, REQUEST_REBOOT, REQUEST_SCENE0, REQUEST_SCENE1, REQUEST_CAPTURE0, REQUEST_CAPTURE1, REQUEST_SECURITY, REQUEST_AUTH_CHECK, REQUEST_IDENTIFY };
 
 static struct {
     void *connection;
@@ -355,10 +359,12 @@ err_t httpd_post_begin(void *connection, const char *uri, const char *headers, u
         kind = REQUEST_SECURITY;
     } else if (strcmp(uri, "/api/auth-check") == 0 && content_len == 0) {
         kind = REQUEST_AUTH_CHECK;
+    } else if (strcmp(uri, "/api/identify") == 0 && content_len == 1) {
+        kind = REQUEST_IDENTIFY;
     } else {
         return ERR_ARG;
     }
-    if (kind != REQUEST_REBOOT && kind != REQUEST_AUTH_CHECK) {
+    if (kind != REQUEST_REBOOT && kind != REQUEST_AUTH_CHECK && kind != REQUEST_IDENTIFY) {
         starter_lighting_flash_begin();
         starter_input_flash_begin();
     }
@@ -467,10 +473,16 @@ void httpd_post_finished(void *connection, char *response, u16_t response_size)
             case REQUEST_AUTH_CHECK:
                 ok = true;
                 break;
+            case REQUEST_IDENTIFY:
+                if (post.form[0] == '0' || post.form[0] == '1') {
+                    starter_identify_set(post.form[0] == '1');
+                    ok = true;
+                }
+                break;
             }
         }
         if (post.kind == REQUEST_SECURITY) mbedtls_platform_zeroize(post.block, sizeof post.block);
-        if (post.kind != REQUEST_REBOOT && post.kind != REQUEST_AUTH_CHECK) {
+        if (post.kind != REQUEST_REBOOT && post.kind != REQUEST_AUTH_CHECK && post.kind != REQUEST_IDENTIFY) {
             starter_input_flash_end();
             starter_lighting_flash_end();
         }
@@ -478,6 +490,10 @@ void httpd_post_finished(void *connection, char *response, u16_t response_size)
     }
     if (ok && post.kind == REQUEST_AUTH_CHECK) {
         snprintf(response, response_size, "/api/auth-ok.json");
+        return;
+    }
+    if (ok && post.kind == REQUEST_IDENTIFY) {
+        snprintf(response, response_size, "/api/identify-saved.json");
         return;
     }
     bool scene_saved = post.kind == REQUEST_SCENE0 || post.kind == REQUEST_SCENE1 ||
@@ -519,6 +535,28 @@ static int json_file(struct fs_file *file, const char *body, bool success)
 
 int fs_open_custom(struct fs_file *file, const char *name)
 {
+#ifdef ODN_DEBUG
+    if (strcmp(name, "/api/debug.json") == 0) {
+        struct odn_rx_debug_stats rx0 = {0}, rx1 = {0};
+        bool active0 = odn_stm32_rx_get_debug(0, &rx0);
+        bool active1 = odn_stm32_rx_get_debug(1, &rx1);
+        const struct stats_mem *pool = lwip_stats.memp[MEMP_PBUF_POOL];
+        if (!pool) return 0;
+        char body[640];
+        int length = snprintf(body, sizeof body,
+            "{\"pbuf_used\":%lu,\"pbuf_peak\":%lu,\"pbuf_errors\":%lu,"
+            "\"rx_descriptors_sampled_peak\":%lu,\"tx_descriptors_sampled_peak\":%lu,"
+            "\"inputs\":[{\"active\":%s,\"queue_peak\":%u,\"raw_noise\":%lu,\"raw_overrun\":%lu,\"raw_framing\":%lu,\"deferred_framing\":%lu},"
+            "{\"active\":%s,\"queue_peak\":%u,\"raw_noise\":%lu,\"raw_overrun\":%lu,\"raw_framing\":%lu,\"deferred_framing\":%lu}]}",
+            (unsigned long)pool->used, (unsigned long)pool->max, (unsigned long)pool->err,
+            (unsigned long)odn_debug_report.rx_descriptor_peak, (unsigned long)odn_debug_report.tx_descriptor_peak,
+            active0 ? "true" : "false", (unsigned)rx0.queue_peak, (unsigned long)rx0.raw_noise,
+            (unsigned long)rx0.raw_overrun, (unsigned long)rx0.raw_framing, (unsigned long)rx0.deferred_framing,
+            active1 ? "true" : "false", (unsigned)rx1.queue_peak, (unsigned long)rx1.raw_noise,
+            (unsigned long)rx1.raw_overrun, (unsigned long)rx1.raw_framing, (unsigned long)rx1.deferred_framing);
+        return length >= 0 && (size_t)length < sizeof body ? json_file(file, body, true) : 0;
+    }
+#endif
     if (!strcmp(name, "/api/scene0.bin") || !strcmp(name, "/api/scene1.bin")) {
         static const char header[] = "HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\n"
             "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: 512\r\n\r\n";
@@ -527,11 +565,17 @@ int fs_open_custom(struct fs_file *file, const char *name)
         if (!data) return 0;
         unsigned port = name[10] == '0' ? 0 : 1;
         memcpy(data, header, sizeof header - 1);
-        memcpy(data + sizeof header - 1, starter_scenes[port] + 1, 512);
+        const uint8_t *levels = starter_scene_levels(port);
+        if (levels) memcpy(data + sizeof header - 1, levels, 512);
+        else memset(data + sizeof header - 1, 0, 512);
         *file = (struct fs_file){.data = data, .len = (int)length, .index = (int)length,
             .pextension = data, .flags = FS_FILE_FLAGS_HEADER_INCLUDED};
         return 1;
     }
+    if (strcmp(name, "/api/identify.json") == 0)
+        return json_file(file, starter_identify_active() ? "{\"active\":true}" : "{\"active\":false}", true);
+    if (strcmp(name, "/api/identify-saved.json") == 0)
+        return json_file(file, "{\"ok\":true,\"restart\":false,\"message\":\"Identification light updated.\"}", true);
     if (strcmp(name, "/api/ok.json") == 0) {
         return json_file(file, "{\"ok\":true,\"message\":\"Accepted. The node is restarting.\"}", true);
     }

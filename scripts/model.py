@@ -14,7 +14,8 @@ NUMBER_FIELDS = ('board_id', 'flash_base', 'app_base', 'app_capacity',
 TEXT_FIELDS = ('name', 'board', 'board_header', 'boot_env', 'app_env',
                'debug_env', 'boot_linker', 'app_linker', 'openocd_interface',
                'openocd_target', 'openocd_program_script', 'framework_package',
-               'framework_archive', 'lwip_dependency', 'lwip_url', 'installation_description')
+               'framework_archive', 'toolchain_package', 'toolchain_prefix',
+               'lwip_dependency', 'lwip_url', 'installation_description')
 
 
 def load_profiles(config_path=CONFIG):

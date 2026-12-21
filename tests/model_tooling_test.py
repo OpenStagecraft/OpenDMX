@@ -3,6 +3,7 @@ import configparser
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -16,6 +17,23 @@ import zlib
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 import model
+
+
+def make_image(root, profile, name):
+    core = Path(os.environ.get('PLATFORMIO_CORE_DIR', Path.home() / '.platformio'))
+    prefix = core / 'packages' / profile['toolchain_package'] / 'bin' / profile['toolchain_prefix']
+    source, obj, elf, binary = (root / (name + suffix) for suffix in ('.s', '.o', '.elf', '.bin'))
+    source.write_text(f'''.section .text
+.global odn_board_identity
+.set odn_board_identity, {profile["board_id"]}
+.word {profile["ram_end"]}
+.word {profile["app_base"] + 0x101}
+.space 328
+''')
+    subprocess.run([str(prefix) + 'as', str(source), '-o', str(obj)], check=True, capture_output=True)
+    subprocess.run([str(prefix) + 'ld', '-Ttext', hex(profile['app_base']), str(obj), '-o', str(elf)], check=True, capture_output=True)
+    subprocess.run([str(prefix) + 'objcopy', '-O', 'binary', str(elf), str(binary)], check=True, capture_output=True)
+    return binary, elf
 
 
 class ModelToolingTest(unittest.TestCase):
@@ -59,14 +77,17 @@ class ModelToolingTest(unittest.TestCase):
                 destination = root / name
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(ROOT / name, destination)
-            fake_image = bytearray(0x150)
-            struct.pack_into('<II', fake_image, 0, profiles['test-board']['ram_end'], profiles['test-board']['app_base'] + 0x101)
-            (root / 'app.bin').write_bytes(fake_image)
             for name in ('artnet-dmx2', 'test-board'):
-                subprocess.run([sys.executable, str(root / 'scripts/pack-firmware.py'), str(root / 'app.bin'),
-                                '--model', name, '--output', str(root / (name + '.odn'))], check=True, capture_output=True)
+                binary, elf = make_image(root, profiles[name], name)
+                subprocess.run([sys.executable, str(root / 'scripts/pack-firmware.py'), str(binary),
+                                '--model', name, '--application-elf', str(elf), '--output', str(root / (name + '.odn'))], check=True, capture_output=True)
                 board_id = struct.unpack_from('<I', (root / (name + '.odn')).read_bytes(), 4)[0]
                 self.assertEqual(board_id, profiles[name]['board_id'])
+            mismatch = subprocess.run([sys.executable, str(root / 'scripts/pack-firmware.py'), str(root / 'test-board.bin'),
+                                       '--model', 'artnet-dmx2', '--application-elf', str(root / 'test-board.elf'),
+                                       '--output', str(root / 'bad.odn')], capture_output=True)
+            self.assertNotEqual(mismatch.returncode, 0)
+            self.assertFalse((root / 'bad.odn').exists())
         with mock.patch.object(model, 'load_profiles', return_value=profiles), contextlib.redirect_stdout(io.StringIO()) as output:
             model.main(['matrix'])
         entries = json.loads(output.getvalue())['include']
@@ -96,11 +117,9 @@ class ModelToolingTest(unittest.TestCase):
         profile = model.get_profile('artnet-dmx2')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            image = bytearray(0x150)
-            struct.pack_into('<II', image, 0, profile['ram_end'], profile['app_base'] + 0x101)
-            app, result = root / 'app.bin', root / 'out.odn'
-            app.write_bytes(image)
-            command = [sys.executable, 'scripts/pack-firmware.py', str(app), '--model']
+            app, elf = make_image(root, profile, 'app')
+            image, result = app.read_bytes(), root / 'out.odn'
+            command = [sys.executable, 'scripts/pack-firmware.py', str(app), '--application-elf', str(elf), '--model']
             subprocess.run(command + ['artnet-dmx2', '--output', str(result)], cwd=ROOT, check=True, capture_output=True)
             magic, board, length, crc = struct.unpack('<4sIII', result.read_bytes()[:16])
             self.assertEqual((magic, board, length, crc),
@@ -109,6 +128,24 @@ class ModelToolingTest(unittest.TestCase):
             bad = subprocess.run(command + ['unknown', '--output', str(result)], cwd=ROOT, capture_output=True)
             self.assertNotEqual(bad.returncode, 0)
             self.assertFalse(result.exists())
+            app.write_bytes(image[:-1] + bytes([image[-1] ^ 1]))
+            altered = subprocess.run(command + ['artnet-dmx2', '--output', str(result)], cwd=ROOT, capture_output=True)
+            self.assertNotEqual(altered.returncode, 0)
+            self.assertFalse(result.exists())
+            app.write_bytes(image)
+            boot_profile = dict(profile, app_base=profile['flash_base'])
+            boot, boot_elf = make_image(root, boot_profile, 'boot')
+            install = root / 'install.hex'
+            full = command + ['artnet-dmx2', '--output', str(result), '--bootloader', str(boot),
+                              '--bootloader-elf', str(boot_elf), '--install', str(install)]
+            subprocess.run(full, cwd=ROOT, check=True, capture_output=True)
+            self.assertTrue(install.exists())
+            result.unlink(); install.unlink()
+            contents = boot.read_bytes()
+            boot.write_bytes(contents[:-1] + bytes([contents[-1] ^ 1]))
+            self.assertNotEqual(subprocess.run(full, cwd=ROOT, capture_output=True).returncode, 0)
+            self.assertFalse(result.exists())
+            self.assertFalse(install.exists())
 
     def test_programming_dry_run_selects_model_and_rejects_unknown(self):
         profile = model.get_profile('artnet-dmx2')

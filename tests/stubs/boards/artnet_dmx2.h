@@ -14,3 +14,11 @@ void rcc_periph_clock_enable(int peripheral);
 void gpio_set(int port, int pin);
 void gpio_set_mode(int port, int mode, int config, int pin);
 int gpio_get(int port, int pin);
+
+#define BOARD_STA_CLOCK RCC_GPIOA
+#define BOARD_STA_PORT 1
+#define BOARD_STA_PIN 12
+#define BOARD_STA_ACTIVE_HIGH 1
+#define GPIO_MODE_OUTPUT_2_MHZ 1
+#define GPIO_CNF_OUTPUT_PUSHPULL 1
+void gpio_clear(int port, int pin);

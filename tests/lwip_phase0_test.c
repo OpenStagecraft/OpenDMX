@@ -18,7 +18,9 @@
 static uint32_t now_ms;
 static unsigned updates[2], replies;
 static uint8_t last[2], reply[239];
-uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+static uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+const uint8_t *starter_scene_levels(unsigned port)
+{ return port < STARTER_PORT_COUNT ? starter_scenes[port] + 1 : NULL; }
 static bool auto_complete;
 u32_t sys_now(void) { return now_ms; }
 uint32_t odn_network_random(void) { return 0; }

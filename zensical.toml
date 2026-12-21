@@ -13,6 +13,7 @@ nav = [
       { "Overview" = "models/artnet-dmx2/index.md" },
       { "Installation and recovery" = "models/artnet-dmx2/installation.md" },
       { "Development" = "models/artnet-dmx2/development.md" },
+      { "Alpha.3 release notes" = "models/artnet-dmx2/release-alpha3.md" },
       { "Alpha.2 release notes" = "models/artnet-dmx2/release-alpha2.md" },
     ] },
     { "Four-port investigation" = "models/four-port/index.md" },
@@ -24,6 +25,7 @@ nav = [
   { "Testing and development" = [
     { "Device testing" = "DEVICE-TESTING.md" },
     { "Flash and compression" = "FLASH-OPTIMIZATION.md" },
+    { "Resource optimization" = "OPTIMIZATION.md" },
     { "Live changes and restarts" = "RESTARTS.md" },
     { "Pre-release notes" = "PRERELEASE.md" },
     { "Third-party materials" = "THIRD-PARTY.md" },

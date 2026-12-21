@@ -37,7 +37,9 @@ jobs:
       - name: Run host tests
         env:
           ODN_MODEL: ${{ matrix.model }}
-        run: sh scripts/test-native.sh && sh scripts/test-network-native.sh && sh scripts/test-web-native.sh
+        run: |
+          sh scripts/test-native.sh && sh scripts/test-network-native.sh && sh scripts/test-web-native.sh
+          python3 tests/web_assets_test.py ".pio/build/${{ matrix.app_env }}/web/starter_fsdata.h"
       - run: |
           scripts/package-release.sh /tmp/opendmx-release "${{ matrix.model }}"
           cp "/tmp/opendmx-release/${{ matrix.model }}.odn" "/tmp/${{ matrix.model }}.odn"

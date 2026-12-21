@@ -10,7 +10,7 @@ OpenDMXNode is experimental open-source firmware for compatible Ethernet-to-DMX 
 - DHCP by default, automatic 2.x.x.x or 10.x.x.x addressing, and custom IPv4.
 - Optional management password, diagnostics and browser-based firmware updates.
 
-The firmware is an experimental alpha. Physical switch behavior, long-duration reliability, recovery and interoperability still need validation. Use a trusted management network: the web interface uses unencrypted HTTP, including when a password is enabled.
+The firmware is an experimental alpha. An overnight mixed-direction Art-Net test passed; additional switch behavior, recovery and interoperability still need validation. Use a trusted management network: the web interface uses unencrypted HTTP, including when a password is enabled.
 
 ## Documentation
 

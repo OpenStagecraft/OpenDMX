@@ -45,6 +45,7 @@ All are GET requests and require no password:
 | `/api/config.json` | Board and firmware version; saved name, addressing `mode`, `dhcp`, `ip`, `mask`, `gateway`; current and calculated automatic addresses. Mode: 0 custom, 1 DHCP, 2 automatic 2/8, 3 automatic 10/8. |
 | `/api/ports.json` | `ready`, `locked`, actual output `ports`, `input_active`, per-port `applying` flags, and saved `settings` for both ports. While `applying` is true, a port transition is being retried and its new mode is not yet active. Port arrays are zero-indexed: 0 is port 1. Active input routes are reflected by `input_active`, even when output `ports[].protocol` is 0. |
 | `/api/diagnostics.json` | Uptime, reset/watchdog, link/PHY, memory, packet and per-port input/output counters. `inputs[].send_failures_offline` is the subset of send failures observed while the interface was down, unlinked or lacked an IPv4 address; it records correlation, not the exact UDP error. `c_heap_committed`, `c_heap_peak`, `c_heap_limit` and `c_heap_failures` describe the C runtime program break in bytes and rejected requests, independently of lwIP's heap. Committed bytes can include freed blocks retained for reuse; they are not live allocations. The sampled RAM gap is not a worst-case free-memory measurement. |
+| `/api/identify.json` | Temporary identification light state in `active`. |
 | `/api/security.json` | `enabled`, hexadecimal `salt`, `iterations` and `scheme`; it does not return the password or verifier. |
 | `/api/scene0.bin`, `/api/scene1.bin` | Exactly 512 raw channel bytes for the saved scene; no DMX start code. |
 
@@ -56,6 +57,7 @@ All require the headers above; bodies are raw bytes unless otherwise noted.
 | --- | --- | --- |
 | `/api/capture0`, `/api/capture1` | Empty | Save the latest DMX input or network output source levels for the port. A source frame must have been received in its current direction. The last frame can be stale after signal loss. Output capture uses network source levels before switch/loss overrides. Saves without restarting; DMX pauses during Flash writes. |
 | `/api/scene0`, `/api/scene1` | Exactly 512 channel bytes, no start code | Save manual scene values and apply an active scene recall without restarting. |
+| `/api/identify` | One ASCII byte: `1` on or `0` off | Change the identification light immediately; no flash write, DMX pause or restart. The state resets on restart. |
 | `/api/reboot` | Empty | Schedule a restart. |
 | `/api/firmware` | Complete `.odn` update file | Validate and stage firmware, then restart to install. The image has a CRC, not a signature. |
 | `/api/auth-check` | Empty | Check authorization; no write or restart. |
@@ -86,3 +88,7 @@ Before changing a physical port to output, ensure the connected port is not also
 ## Password management POST
 
 `/api/security` accepts one byte `0x00` to disable password protection, or 49 bytes `0x01 || salt[16] || derived_key[32]` to enable or change it. Generate a new random nonzero salt, derive the 32-byte key using scheme 1 and the iteration count from `/api/security.json`, and use the *current* key in `X-OpenDMX-Key` if protection was already enabled. The payload contains a reusable credential and is exposed on HTTP. A successful change applies without a restart and returns `restart: false`; re-read the salt afterward. Factory reset removes the password. Password settings can also revert to an older record after Flash fallback or be bypassed by older firmware or SWD access.
+
+## Developer-only telemetry
+
+Build with `ODN_DEBUG` (the `artnet_dmx2_debug` environment for ArtNet-DMX2) to enable `GET /api/debug.json`. It is read-only and, like other read-only endpoints, does not require the optional password. The normal build does not provide this endpoint. It returns the pbuf pool's current use, lifetime high-water mark and allocation errors; sampled Ethernet descriptor peaks; and active input ports' queue peak and raw UART flag counts. Raw framing flags can include valid BREAK handling and are not a count of malformed DMX frames. Input counters reset on port restart and descriptor peaks are only sampled. See [device testing](DEVICE-TESTING.md#developer-telemetry) for semantics and the optional soak flag.

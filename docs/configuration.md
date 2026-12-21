@@ -1,6 +1,6 @@
 # Configuring a node
 
-Connect to the node's IP address in a browser. On first startup, check the DHCP server for `OpenDMXNode`. The Overview, Lighting ports, Scenes, Network, Security, Diagnostics and Maintenance pages are available from the navigation menu.
+Connect to the node's IP address in a modern browser that supports gzip-encoded HTTP responses. The configuration interface is sent compressed; the JSON and binary API responses remain uncompressed. On first startup, check the DHCP server for `OpenDMXNode`. The Overview, Lighting ports, Scenes, Network, Security, Diagnostics and Maintenance pages are available from the navigation menu. On Overview, turn on the identification light to locate the node; turn it off again when finished. It also turns off when the node restarts.
 
 ## Network
 

@@ -57,6 +57,16 @@ int main(void)
     setup();
     ptr(ODN_STAGE_RECORD + sizeof(struct odn_image))[0] = 0xff;
     assert(odn_bootloader_install_pending() && operation == 0);
+    /* A committed image for another model must never erase the active app. */
+    setup();
+    ((struct odn_image *)ptr(ODN_STAGE_RECORD))->board = 124;
+    assert(!odn_bootloader_install_pending() && operation == 0 && marker() == ODN_COMMITTED);
+    for (unsigned i = 0; i < IMAGE_SIZE; ++i) assert(ptr(ODN_APP_BASE)[i] == 0x11);
+    /* A corrupt staged image must not replace the previous application. */
+    setup();
+    *ptr(ODN_STAGE_BASE + 100) ^= 1;
+    assert(!odn_bootloader_install_pending() && operation == 0 && marker() == ODN_COMMITTED);
+    for (unsigned i = 0; i < IMAGE_SIZE; ++i) assert(ptr(ODN_APP_BASE)[i] == 0x11);
     for (int fail = 1; fail <= 5; ++fail) {
         setup(); fail_at = fail;
         assert(!odn_bootloader_install_pending());

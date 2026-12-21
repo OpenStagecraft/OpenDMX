@@ -8,8 +8,46 @@
 #include <lwip/netif.h>
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <lwip/apps/fs.h>
+#include <lwip/mem.h>
+#include <lwip/stats.h>
+#include "diagnostics.h"
+#include "c_heap.h"
+#ifdef ODN_DEBUG
+#include "stm32_rx.h"
+volatile struct odn_debug_report odn_debug_report;
+bool odn_stm32_rx_get_debug(unsigned port, struct odn_rx_debug_stats *out)
+{ if (port != 0) return false; *out = (struct odn_rx_debug_stats){1, 2, 3, 4, 17}; return true; }
+#endif
+#include "artnet_udp.h"
+#include "sacn_udp.h"
 #include <string.h>
 static unsigned begins, ends, saves, resets, scene_updates;
+static bool scenes_available = true;
+static bool identify_active;
+void starter_identify_set(bool enabled) { identify_active = enabled; }
+bool starter_identify_active(void) { return identify_active; }
+struct stats_ lwip_stats;
+volatile struct odn_diagnostics odn_diagnostics;
+volatile struct odn_artnet_udp_stats odn_artnet_stats;
+volatile struct odn_sacn_udp_stats odn_sacn_stats;
+void *mem_malloc(mem_size_t n) { return malloc(n); }
+void mem_free(void *p) { free(p); }
+u32_t lwip_htonl(u32_t value)
+{
+#if BYTE_ORDER == LITTLE_ENDIAN
+    return __builtin_bswap32(value);
+#else
+    return value;
+#endif
+}
+bool starter_switch_active(unsigned port) { (void)port; return false; }
+uint32_t starter_lighting_missed(unsigned port, uint32_t now) { (void)port; (void)now; return 0; }
+struct odn_heap_state odn_c_heap_stats(void) { return (struct odn_heap_state){0}; }
+size_t odn_c_heap_capacity(void) { return 0; }
+int fs_open_custom(struct fs_file *, const char *);
+void fs_close_custom(struct fs_file *);
 static bool network_change_pending;
 uint32_t odn_artnet_automatic_address(const uint8_t mac[6], uint16_t oem, uint8_t prefix)
 { (void)mac; (void)oem; return (uint32_t)prefix << 24; }
@@ -42,7 +80,9 @@ struct node_config starter_config;
 struct odn_security_config starter_security;
 static struct node_config last_saved_config;
 struct odn_port_config starter_port_settings[STARTER_PORT_COUNT];
-uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+static uint8_t starter_scenes[STARTER_PORT_COUNT][513];
+const uint8_t *starter_scene_levels(unsigned port)
+{ return scenes_available && port < STARTER_PORT_COUNT ? starter_scenes[port] + 1 : NULL; }
 static unsigned saved_scene_port; static uint8_t saved_scene_first;
 bool starter_scene_save(unsigned port, const uint8_t levels[512])
 { saved_scene_port = port; saved_scene_first = levels[0]; ++saves; return true; }
@@ -73,6 +113,55 @@ static const char headers[] = "\r\nX-OpenDMX-Request: 1\r\n";
 int main(void)
 {
     int conn1, conn2; char response[128]; u8_t window = 1;
+    struct fs_file file;
+#ifdef ODN_DEBUG
+    struct stats_mem pool = {0}; pool.used = 1; pool.max = 4; pool.err = 2;
+    lwip_stats.memp[MEMP_PBUF_POOL] = &pool;
+    odn_debug_report.rx_descriptor_peak = 3;
+    assert(fs_open_custom(&file, "/api/debug.json"));
+    assert(strstr(file.data, "\"pbuf_peak\":4") && strstr(file.data, "\"queue_peak\":17") &&
+           strstr(file.data, "\"raw_overrun\":2") && strstr(file.data, "\"active\":false") &&
+           strstr(file.data, "\"rx_descriptors_sampled_peak\":3"));
+    fs_close_custom(&file);
+#else
+    assert(!fs_open_custom(&file, "/api/debug.json"));
+#endif
+    assert(fs_open_custom(&file, "/api/identify.json") && strstr(file.data, "\"active\":false"));
+    fs_close_custom(&file);
+    const char on[] = "1", off[] = "0", bad_identify[] = "x";
+    struct pbuf identify_body = {.payload = (void *)on, .len = 1, .tot_len = 1};
+    assert(httpd_post_begin(&conn1, "/api/identify", headers, sizeof headers - 1, 1, response, sizeof response, &window) == ERR_OK);
+    assert(httpd_post_receive_data(&conn1, &identify_body) == ERR_OK);
+    httpd_post_finished(&conn1, response, sizeof response);
+    assert(identify_active && !strcmp(response, "/api/identify-saved.json") && !begins && !ends && !resets);
+    assert(fs_open_custom(&file, "/api/identify.json") && strstr(file.data, "\"active\":true"));
+    fs_close_custom(&file);
+    identify_body.payload = (void *)bad_identify;
+    assert(httpd_post_begin(&conn1, "/api/identify", headers, sizeof headers - 1, 1, response, sizeof response, &window) == ERR_OK);
+    assert(httpd_post_receive_data(&conn1, &identify_body) == ERR_OK);
+    httpd_post_finished(&conn1, response, sizeof response);
+    assert(identify_active && !strcmp(response, "/api/error.json") && !begins && !ends && !resets);
+    identify_body.payload = (void *)off;
+    assert(httpd_post_begin(&conn1, "/api/identify", headers, sizeof headers - 1, 1, response, sizeof response, &window) == ERR_OK);
+    assert(httpd_post_receive_data(&conn1, &identify_body) == ERR_OK);
+    httpd_post_finished(&conn1, response, sizeof response);
+    assert(!identify_active && !strcmp(response, "/api/identify-saved.json") && !begins && !ends && !resets);
+    switch_locked = true;
+    assert(httpd_post_begin(&conn1, "/api/identify", headers, sizeof headers - 1, 1, response, sizeof response, &window) != ERR_OK);
+    switch_locked = false;
+    starter_scenes[0][1] = 22; starter_scenes[0][512] = 66;
+    assert(fs_open_custom(&file, "/api/scene0.bin"));
+    assert(file.len >= 512 && (uint8_t)file.data[file.len - 512] == 22 && (uint8_t)file.data[file.len - 1] == 66);
+    fs_close_custom(&file);
+    starter_scenes[1][1] = 41; starter_scenes[1][512] = 93;
+    assert(fs_open_custom(&file, "/api/scene1.bin"));
+    assert(file.len >= 512 && (uint8_t)file.data[file.len - 512] == 41 && (uint8_t)file.data[file.len - 1] == 93);
+    fs_close_custom(&file);
+    scenes_available = false;
+    assert(fs_open_custom(&file, "/api/scene1.bin"));
+    for (int i = file.len - 512; i < file.len; ++i) assert(file.data[i] == 0);
+    fs_close_custom(&file);
+    scenes_available = true;
     const char form[] = "name=Node&dhcp=1&ip=0.0.0.0&mask=0.0.0.0&gateway=0.0.0.0";
     assert(httpd_post_begin(&conn1, "/api/config", headers, sizeof headers - 1,
                             sizeof form - 1, response, sizeof response, &window) == ERR_OK);
@@ -213,7 +302,15 @@ int main(void)
     const char wrong_key[] = "\r\nX-OpenDMX-Request: 1\r\nX-OpenDMX-Key: 0300000000000000000000000000000000000000000000000000000000000000\r\n";
     assert(httpd_post_begin(&conn1, "/api/reboot", wrong_key, sizeof wrong_key - 1, 0,
                             response, sizeof response, &window) != ERR_OK);
+    assert(httpd_post_begin(&conn1, "/api/identify", headers, sizeof headers - 1, 1,
+                            response, sizeof response, &window) != ERR_OK);
     const char good_key[] = "\r\nX-OpenDMX-Request: 1\r\nX-OpenDMX-Key: 0200000000000000000000000000000000000000000000000000000000000000\r\n";
+    identify_body.payload = (void *)on;
+    assert(httpd_post_begin(&conn1, "/api/identify", good_key, sizeof good_key - 1, 1,
+                            response, sizeof response, &window) == ERR_OK);
+    assert(httpd_post_receive_data(&conn1, &identify_body) == ERR_OK);
+    httpd_post_finished(&conn1, response, sizeof response);
+    assert(identify_active && !strcmp(response, "/api/identify-saved.json"));
     assert(httpd_post_begin(&conn1, "/api/auth-check", good_key, sizeof good_key - 1, 0,
                             response, sizeof response, &window) == ERR_OK);
     httpd_post_finished(&conn1, response, sizeof response);

@@ -19,3 +19,5 @@ See [board build instructions](development.md) for model-specific development an
 ## Reference listing
 
 A [two-port product listing](https://www.aliexpress.com/item/1005007756112943.html) is a reference example, not a compatibility guarantee. Listings and board revisions can change. Compare the actual hardware with the documented board and pinout.
+
+The Overview identification light controls the green STA indicator on this board.

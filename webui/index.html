@@ -20,7 +20,7 @@
   input, select, textarea { font: inherit; padding: .55rem; color: #edf2f6; background: #101820; border: 1px solid #5a6a77; border-radius: .35rem; min-width: 0; }
   textarea { width: 100%; box-sizing: border-box; resize: vertical; font-family: ui-monospace, monospace; }
   input[type=checkbox] { accent-color: #65e3c0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem; align-items: end; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .7rem; align-items: end; }
   button { padding: .55rem 1rem; border: 1px solid #66e3c0; border-radius: .35rem; background: #66e3c0; color: #0c2323; font: inherit; font-weight: 650; cursor: pointer; }
   button:disabled { opacity: .5; cursor: progress; }
   .secondary { background: transparent; color: #a1f1db; }
@@ -44,6 +44,8 @@
   <section data-page="index" hidden>
     <h2>Device overview</h2>
     <p id="overview-ports">Reading port assignments...</p>
+    <button type="button" class="secondary" id="identify" aria-pressed="false" disabled>Turn identification light on</button>
+    <p>The light stays on until turned off or the node restarts.</p>
     <p>Choose a page above to configure lighting ports and network, view diagnostics, or update the firmware.</p>
   </section>
   <section data-page="ports" hidden>
@@ -319,6 +321,23 @@
       status.textContent = 'Connection lost. Check the node address before retrying.';
       button.disabled = false;
     }
+  }
+
+  if (page === 'index') {
+    const identify = byId('identify');
+    const showIdentify = active => {
+      identify.setAttribute('aria-pressed', String(active));
+      identify.textContent = active ? 'Turn identification light off' : 'Turn identification light on';
+    };
+    fetch('/api/identify.json', {cache: 'no-store'}).then(response => {
+      if (!response.ok) throw new Error('Identification state unavailable');
+      return response.json();
+    }).then(data => { showIdentify(data.active); identify.disabled = false; })
+      .catch(() => { status.textContent = 'Could not read the identification light state.'; });
+    identify.addEventListener('click', () => {
+      const next = identify.getAttribute('aria-pressed') !== 'true';
+      post('/api/identify', next ? '1' : '0', identify, () => showIdentify(next));
+    });
   }
 
   byId('unlock-form').addEventListener('submit', async event => {
