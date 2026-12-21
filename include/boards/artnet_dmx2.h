@@ -1,11 +1,11 @@
-#ifndef OPEN_DMX_GENERIC_STM32F107_DUAL_H
-#define OPEN_DMX_GENERIC_STM32F107_DUAL_H
+#ifndef OPEN_DMX_ARTNET_DMX2_H
+#define OPEN_DMX_ARTNET_DMX2_H
 
 #include <libopencm3/stm32/gpio.h>
 #include <libopencm3/stm32/rcc.h>
 #include <libopencm3/stm32/usart.h>
 
-#define BOARD_NAME "Generic STM32F107 dual-port"
+#define BOARD_NAME "ArtNet-DMX2"
 #define BOARD_ID 0x46313037u
 #define BOARD_CLOCK RCC_CLOCK_HSE25_72MHZ
 #define BOARD_ETH_PHY_ADDRESS 0u

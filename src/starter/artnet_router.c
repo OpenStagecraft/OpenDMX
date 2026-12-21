@@ -2,7 +2,7 @@
 #include "starter.h"
 #include "../network/artnet_udp.h"
 #include "../protocol/artnet_sources.h"
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 #include "odn_lighting_defaults.h"
 #include <lwip/sys.h>
 #include <string.h>

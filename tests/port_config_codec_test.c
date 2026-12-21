@@ -27,5 +27,24 @@ int main(void)
     bytes[7] = 1; assert(!odn_port_configs_decode(decoded, 2, bytes, sizeof bytes)); bytes[7] = 0; bytes[0] = 2;
     bytes[4] = 9; assert(!odn_port_configs_decode(decoded, 2, bytes, sizeof bytes));
     assert(decoded[0].universe == 0x1234 && decoded[1].universe == 63999);
+
+    /* The codec is independent of the currently supported board port count. */
+    struct odn_port_config four[4], result[4] = {0};
+    for (unsigned i = 0; i < 4; ++i) {
+        four[i] = ports[0];
+        four[i].universe = (uint16_t)(i * 100 + 1);
+        four[i].slots = (uint16_t)(512 - i);
+        four[i].input_destination += i;
+    }
+    uint8_t four_bytes[2 + 4 * ODN_PORT_CONFIG_WIRE_SIZE];
+    assert(odn_port_configs_encode(four_bytes, sizeof four_bytes, four, 4) == sizeof four_bytes);
+    assert(four_bytes[1] == 4);
+    assert(odn_port_configs_decode(result, 4, four_bytes, sizeof four_bytes));
+    for (unsigned i = 0; i < 4; ++i) {
+        assert(result[i].universe == four[i].universe && result[i].slots == four[i].slots);
+        assert(result[i].input_destination == four[i].input_destination);
+    }
+    assert(!odn_port_configs_decode(result, 2, four_bytes, sizeof four_bytes));
+    assert(!odn_port_configs_encode(four_bytes, sizeof four_bytes, four, 5));
     puts("port configuration codec checks passed");
 }

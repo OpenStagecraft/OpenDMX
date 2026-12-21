@@ -1,18 +1,18 @@
 # Installation and recovery
 
-## Before you start
+## Before installation
 
-OpenDMXNode currently targets the mapped ArtNet-1024 two-port board with an STM32F107VCT6 and the wiring in the project board definition. Do not assume that another unit with the same name or MCU has the same pinout. This is experimental firmware; a successful install has been demonstrated on the development unit, but factory-to-release installation and recovery still need broader validation.
+OpenDMXNode currently targets the ArtNet-DMX2 two-port board with an STM32F107VCT6 and the wiring in the project board definition. Do not assume that another unit with the same name or MCU has the same pinout. This is experimental firmware; a successful install has been demonstrated on the development unit, but factory-to-release installation and recovery still need broader validation.
 
-**The first installation replaces the factory firmware.** Factory readout protection was enabled on the tested unit; removing it caused a mass erase of the MCU flash, including factory firmware and settings. Do not proceed unless you accept losing them. Restoration requires a separately available compatible factory image and its installation method; neither is supplied here. The factory web interface cannot install an OpenDMXNode update file.
+**The first installation replaces the factory firmware.** Factory readout protection was enabled on the tested unit; removing it caused a mass erase of the MCU flash, including factory firmware and settings. Restoration requires a separately available compatible factory image and its installation method; neither is supplied here. The factory web interface cannot install an OpenDMXNode update file.
 
-You need a supported board, its normal power supply, an ST-Link-compatible SWD programmer, OpenOCD, and a compatible OpenDMXNode initial-install image. Use a common ground and correct target-voltage sensing; do not connect two power supplies to the same target supply without knowing the hardware. Remove lighting connections during programming.
+Installation requires a supported board, its normal power supply, an ST-Link-compatible SWD programmer, OpenOCD, and a compatible OpenDMXNode initial-install image. Use a common ground and correct target-voltage sensing; do not connect two power supplies to the same target supply without knowing the hardware. Remove lighting connections during programming.
 
 ### SWD connections on the photographed board
 
-On the user's photographed development board, the four-pad header marked **J101** is beside the crystal and the main MCU. With the two DMX connectors at the top and the power connector at the bottom, the user identified the following programmer connections from top to bottom:
+On the photographed development board, the four-pad header marked **J101** is beside the crystal and the main MCU. With the two DMX connectors at the top and the power connector at the bottom, the following programmer connections were identified from top to bottom:
 
-![Development board and the four-pad J101 header, shown without a programmer](images/board-swd-header.jpg)
+![Development board and the four-pad J101 header, shown without a programmer](images/artnet-dmx2/board-swd-header.jpg)
 
 | J101 position | Signal | Wire in the reference setup |
 | --- | --- | --- |
@@ -21,13 +21,13 @@ On the user's photographed development board, the four-pad header marked **J101*
 | Third | SWCLK | Purple |
 | Bottom | Ground | White |
 
-Wire colours are specific to that setup, not a standard. Confirm the signal and voltage connections for your own programmer and board; a similar-looking board may be wired differently. The separate six-hole J102 footprint is not the J101 header. These connections have not been independently verified for other units or board revisions.
+Wire colours are specific to that setup, not a standard. Confirm the signal and voltage connections for the programmer and board in use; a similar-looking board may be wired differently. The separate six-hole J102 footprint is not the J101 header. These connections have not been independently verified for other units or board revisions.
 
-![Development board with the ST-Link programmer connected to J101](images/board-swd-connected.jpg)
+![Development board with the ST-Link programmer connected to J101](images/artnet-dmx2/board-swd-connected.jpg)
 
 ## Obtain the installation image
 
-Use the `install.hex` from a release for this exact board. Developers can build it with the instructions in `DEVELOPER.md`. A `.odn` file is for web updates of a node that already has the compatible OpenDMXNode bootloader; it is not the initial factory installation image.
+Use `install.hex` from the board-specific release ZIP for this exact board. The ZIP also contains license notices, source and build materials. Developers can build it with the instructions in `DEVELOPER.md`. A `.odn` file is for web updates of a node that already has the compatible OpenDMXNode bootloader; it is not the initial factory installation image.
 
 ## Program over SWD
 
@@ -44,7 +44,7 @@ Use the `install.hex` from a release for this exact board. Developers can build 
 
    ```sh
    openocd -f interface/stlink.cfg -f target/stm32f1x.cfg \
-     -c 'set swd_khz 1000; set image .pio/build/f107_starter/install.hex' \
+     -c 'set swd_khz 1000; set image .pio/build/artnet_dmx2_starter/install.hex' \
      -f scripts/openocd-program.tcl
    ```
 
@@ -55,7 +55,7 @@ A repeated, independently validated factory installation and recovery is still n
 
 ## Update an existing OpenDMXNode
 
-Obtain a `.odn` application update made for this board and compatible bootloader. On a trusted network, open **Maintenance**, select the file under **Firmware update**, and follow the page's instructions. The node stages the update and restarts to install it. Ordinary updates preserve configuration. The image has a checksum, but is not signed; verify the source of the file. An update cannot replace the bootloader; that requires SWD.
+Obtain the board-specific `.odn` application update and accompanying ZIP from the same release. The ZIP contains the matching update, checksums, notices and build materials. On a trusted network, open **Maintenance**, select the `.odn` file under **Firmware update**, and follow the page's instructions. The node stages the update and restarts to install it. Ordinary updates preserve configuration. The image has a checksum, but is not signed; verify the source of the file. An update cannot replace the bootloader; that requires SWD.
 
 ## Reset and recovery
 

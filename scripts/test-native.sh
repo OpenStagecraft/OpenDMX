@@ -6,6 +6,11 @@ trap 'rm -rf "$test_dir"' EXIT HUP INT TERM
 cc=${CC:-cc}
 flags='-std=c11 -Wall -Wextra -Werror'
 
+$cc $flags -Itests/stubs -Iinclude tests/board_profile_test.c -o "$test_dir/board-profile"
+if $cc $flags -Itests/stubs -Iinclude '-DODN_BOARD_HEADER="boards/unsupported_four.h"' tests/board_profile_test.c -o "$test_dir/unsupported-board" 2>"$test_dir/unsupported-board.log"; then
+    echo "unsupported four-port board unexpectedly compiled" >&2; exit 1
+fi
+grep -q "Only two-port board profiles" "$test_dir/unsupported-board.log"
 $cc $flags -Isrc/network tests/c_heap_test.c src/network/c_heap.c src/network/heap_bounds.c -o "$test_dir/c-heap"
 $cc $flags -Isrc/network tests/heap_bounds_test.c src/network/heap_bounds.c -o "$test_dir/heap-bounds"
 $cc $flags -Isrc/dmx tests/event_tx_test.c src/dmx/event_tx.c -o "$test_dir/event"
@@ -28,7 +33,7 @@ $cc $flags -Isrc/starter tests/port_config_test.c src/starter/port_config.c -o "
 $cc $flags -Isrc/starter tests/direction_test.c src/starter/direction.c -o "$test_dir/direction"
 $cc $flags -Isrc/starter tests/port_config_codec_test.c src/starter/port_config.c src/starter/port_config_codec.c -o "$test_dir/port-codec"
 $cc $flags -Isrc/starter tests/switch_debounce_test.c src/starter/switch_debounce.c -o "$test_dir/switch-debounce"
-$cc $flags -Itests/stubs -Isrc/starter tests/switches_test.c src/starter/switches.c src/starter/switch_debounce.c -o "$test_dir/switches"
+$cc $flags -Itests/stubs -Iinclude -Isrc/starter tests/switches_test.c src/starter/switches.c src/starter/switch_debounce.c -o "$test_dir/switches"
 mbed_flags='-DMBEDTLS_CONFIG_FILE="odn_mbedtls_config.h" -Ithird_party/mbedtls/include -Ithird_party/mbedtls/library'
 mbed_sources='src/starter/security.c third_party/mbedtls/library/sha256.c third_party/mbedtls/library/platform_util.c third_party/mbedtls/library/constant_time.c'
 $cc $flags $mbed_flags -Iinclude -Isrc/starter tests/security_test.c $mbed_sources -o "$test_dir/security"
@@ -36,6 +41,6 @@ $cc $flags $mbed_flags -Wno-int-to-pointer-cast -Itests/stubs -Iinclude -Isrc/st
 $cc $flags -Wno-int-to-pointer-cast -Itests/stubs -Iinclude -Isrc/bootloader tests/bootloader_install_test.c src/bootloader/install.c -o "$test_dir/bootloader-install"
 $cc $flags -Isrc/dmx tests/rx_engine_test.c src/dmx/rx_engine.c -o "$test_dir/rx"
 $cc $flags -Isrc/dmx tests/rx_uart_events_test.c src/dmx/rx_uart_events.c -o "$test_dir/rx-uart-events"
-for test in c-heap heap-bounds event refresh refresh-engine output dual-output starter-lighting artnet artnet-encode network-address input-forward phy-reset artnet-route artnet-sources sacn sacn-encode sacn-sources port-config direction port-codec switch-debounce switches security config-persistence bootloader-install rx rx-uart-events; do
+for test in board-profile c-heap heap-bounds event refresh refresh-engine output dual-output starter-lighting artnet artnet-encode network-address input-forward phy-reset artnet-route artnet-sources sacn sacn-encode sacn-sources port-config direction port-codec switch-debounce switches security config-persistence bootloader-install rx rx-uart-events; do
     "$test_dir/$test"
 done

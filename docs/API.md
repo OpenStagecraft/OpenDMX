@@ -1,6 +1,6 @@
 # Management HTTP API
 
-This API describes OpenDMXNode 0.1.0-alpha.1. It may change between pre-releases. Requests go to the node's HTTP address, for example `http://2.1.2.10`. It is not the Art-Net or sACN lighting protocol: use those protocols to send or receive live lighting data.
+This API describes OpenDMXNode 0.1.0-alpha.2. It may change between pre-releases. Requests go to the node's HTTP address, for example `http://2.1.2.10`. It is not the Art-Net or sACN lighting protocol: use those protocols to send or receive live lighting data.
 
 **Security:** HTTP provides no encryption. A password-derived key sent in a header is a reusable credential: anyone who can observe it can replay it. Use a trusted, isolated management network and a password not used elsewhere. Read-only GET endpoints remain accessible when password protection is on. The physical web-lock switch can also reject changes. Never put the key in a URL or logs.
 

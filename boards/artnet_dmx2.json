@@ -1,5 +1,5 @@
 {
-  "name": "Generic ArtNet-1024 STM32F107VC",
+  "name": "ArtNet-DMX2 STM32F107VC",
   "url": "https://www.st.com/en/microcontrollers-microprocessors/stm32f107vc.html",
   "build": {
     "cpu": "cortex-m3",

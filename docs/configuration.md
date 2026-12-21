@@ -1,6 +1,6 @@
 # Configuring a node
 
-Connect to the node's IP address in a browser. On first startup, check your DHCP server for `OpenDMXNode`. The Overview, Lighting ports, Scenes, Network, Security, Diagnostics and Maintenance pages are available from the navigation menu.
+Connect to the node's IP address in a browser. On first startup, check the DHCP server for `OpenDMXNode`. The Overview, Lighting ports, Scenes, Network, Security, Diagnostics and Maintenance pages are available from the navigation menu.
 
 ## Network
 
@@ -8,7 +8,7 @@ On **Network**, set the device name and choose DHCP, automatic 2.x.x.x, automati
 
 ## Lighting ports
 
-On **Lighting ports**, select a protocol and direction for each port, or select Disabled. Match the universe to your controller. For an input, set the forwarding destination: Art-Net needs a unicast address; for sACN, `0.0.0.0` selects multicast and an address selects unicast. For an output, choose the channel count, refresh interval, Art-Net merge mode and loss behavior. Settings save together and apply live; DMX pauses briefly during the flash write and a direction change may take a moment.
+On **Lighting ports**, select a protocol and direction for each port, or select Disabled. Match the universe to the controller. For an input, set the forwarding destination: Art-Net needs a unicast address; for sACN, `0.0.0.0` selects multicast and an address selects unicast. For an output, choose the channel count, refresh interval, Art-Net merge mode and loss behavior. Settings save together and apply live; DMX pauses briefly during the flash write and a direction change may take a moment.
 
 Choose a physical switch action for each port, or leave the default **No action**. Direction overrides apply only while the switch is active. Do not connect outputs together, including when using a direction override. Physical switch operation has not yet been fully tested.
 
@@ -20,7 +20,7 @@ Select **Hold last**, **Blackout**, or **Recall saved scene** and a timeout on L
 
 ## Security
 
-On **Security**, optionally set a password. Password protection is off by default. After enabling it, unlock each browser tab to make changes; you can change or remove the password there. Changes apply live. A factory reset removes the password.
+On **Security**, optionally set a password. Password protection is off by default. After enabling it, unlock each browser tab to make changes; the password can be changed or removed there. Changes apply live. A factory reset removes the password.
 
 **HTTP is unencrypted.** The browser sends a reusable password-derived credential that someone observing the network can capture and reuse. Read-only status and settings remain accessible without a password. Use a trusted management network and a unique password. Physical SWD access, older firmware and configuration-record fallback can bypass or restore earlier security settings. The switch-based web lock is not a substitute for authentication.
 

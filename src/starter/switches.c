@@ -1,7 +1,7 @@
 #include "switches.h"
 #include "switch_debounce.h"
 #include "starter.h"
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 
 static struct odn_switch_debounce switches[STARTER_PORT_COUNT];
 static bool initialized;

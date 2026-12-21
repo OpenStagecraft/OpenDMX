@@ -10,7 +10,7 @@
 #include <lwip/netif.h>
 #include <lwip/inet.h>
 
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 #include "odn_flash.h"
 #include "starter.h"
 #include "sacn_router.h"
@@ -27,9 +27,9 @@
 
 #ifndef ODN_STARTER_VERSION
 #ifdef ODN_DEBUG
-#define ODN_STARTER_VERSION "0.1.0-alpha.1-debug"
+#define ODN_STARTER_VERSION "0.1.0-alpha.2-debug"
 #else
-#define ODN_STARTER_VERSION "0.1.0-alpha.1"
+#define ODN_STARTER_VERSION "0.1.0-alpha.2"
 #endif
 #endif
 

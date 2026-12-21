@@ -16,7 +16,7 @@
 #include <lwip/timeouts.h>
 #include <netif/ethernet.h>
 
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 #include "diagnostics.h"
 #include "odn_flash.h"
 #include "phy_reset.h"

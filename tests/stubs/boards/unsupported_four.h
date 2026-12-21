@@ -1,0 +1,1 @@
+#define BOARD_DMX_PORT_COUNT 4

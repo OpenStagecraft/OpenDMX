@@ -16,7 +16,7 @@ env.Append(CPPPATH=[str(Path(env.subst("$PROJECT_DIR")) / "include"),
 env.BuildSources("$BUILD_DIR/mbedtls", "$PROJECT_DIR/third_party/mbedtls/library",
                  ["+<sha256.c>", "+<platform_util.c>", "+<constant_time.c>"])
 
-if env.subst("$PIOENV") in ("f107_starter", "f107_debug"):
+if env.GetProjectOption("custom_odn_web", "no").lower() == "yes":
     directory = Path(env.subst("$BUILD_DIR")) / "web"
     directory.mkdir(parents=True, exist_ok=True)
     project = Path(env.subst("$PROJECT_DIR"))

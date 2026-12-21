@@ -4,7 +4,7 @@
 
 #include <libopencm3/cm3/scb.h>
 
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 #include "odn_flash.h"
 #include "odn_lighting_defaults.h"
 #include "port_config_codec.h"

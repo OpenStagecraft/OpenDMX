@@ -1,7 +1,7 @@
 #include "starter.h"
 #include "../dmx/output.h"
 #include "../dmx/stm32_tx.h"
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 #include "odn_lighting_defaults.h"
 #include <string.h>
 extern uint32_t sys_now(void);

@@ -2,7 +2,7 @@
 
 #include <libopencm3/stm32/flash.h>
 
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 
 enum { FLASH_ERRORS = FLASH_SR_PGERR | FLASH_SR_WRPRTERR };
 

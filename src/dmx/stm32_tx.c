@@ -1,5 +1,5 @@
 #include "stm32_tx.h"
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 #include <libopencm3/cm3/cortex.h>
 #include <libopencm3/cm3/dwt.h>
 #include <libopencm3/cm3/nvic.h>

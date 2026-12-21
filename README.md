@@ -1,6 +1,6 @@
 # OpenDMXNode
 
-OpenDMXNode is experimental replacement firmware for an Ethernet-to-DMX controller. It currently targets the mapped ArtNet-1024 dual-port board with an STM32F107VCT6; other boards have not been validated.
+OpenDMXNode is experimental replacement firmware for an Ethernet-to-DMX controller. It currently supports the ArtNet-DMX2 dual-port board with an STM32F107VCT6. Additional models, including a four-port unit, are planned and not yet supported.
 
 ## Features
 
@@ -14,7 +14,7 @@ The firmware is an experimental alpha. Physical switch behavior, long-duration r
 
 ## Documentation
 
-The [user guide](docs/index.md) covers [installation](docs/installation.md), [features](docs/features.md) and [configuration](docs/configuration.md). The [documentation site](https://openstagecraft.github.io/OpenDMX/) is published with releases. First installation replaces the factory firmware and requires SWD programming; there is no factory web-update installation path.
+The [hardware models guide](docs/hardware-models.md) lists supported and planned boards. The [configuration guide](docs/index.md) covers [installation](docs/installation.md), [features](docs/features.md) and [configuration](docs/configuration.md). The [documentation site](https://openstagecraft.github.io/OpenDMX/) is published with releases. First installation replaces the factory firmware and requires SWD programming; there is no factory web-update installation path.
 
 For building, testing and debugging, see [DEVELOPER.md](DEVELOPER.md). The [management API](docs/API.md) is documented for integrations.
 

@@ -1,0 +1,17 @@
+# ArtNet-DMX2
+
+ArtNet-DMX2 is the working model name for the mapped two-port STM32F107VCT6 board supported by OpenDMXNode. This identification applies to the pictured board and its documented wiring. Similar names, enclosures or processors do not establish compatibility with another board revision.
+
+![ArtNet-DMX2 enclosure](../images/artnet-dmx2/node-enclosure.jpg)
+
+The [control panel](../images/artnet-dmx2/node-control-panel.jpg) provides Ethernet, power, reset and two physical switches. OpenDMXNode makes switch actions configurable; the original enclosure labels may not describe the configured action.
+
+The compile-time profile is `model:artnet_dmx2`, using `boards/artnet_dmx2.h`. Release packages use the `artnet-dmx2` model identifier. The `artnet_dmx2_bootloader`, `artnet_dmx2_starter` and `artnet_dmx2_debug` build environments target this profile. The image identity and firmware compatibility rules are unchanged.
+
+## Installation and wiring
+
+The [installation and recovery guide](../installation.md) describes the J101 programming connections, initial installation and recovery limitations for this board. The [original board photograph](../images/artnet-dmx2/board-swd-header.jpg) and [connected programmer photograph](../images/artnet-dmx2/board-swd-connected.jpg) show the reference setup.
+
+An [annotated illustration](../images/artnet-dmx2/board-swd-header-2.png) labels the reported J101 signal order. Its underlying board details were altered during image generation, so it is not a photographic record or a basis for identifying other board revisions. Confirm connections against the original photograph, the wiring table and the actual board.
+
+See [hardware models](../hardware-models.md) for supported and planned models, compatibility boundaries and additional board requirements.

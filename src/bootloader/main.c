@@ -1,7 +1,7 @@
 #include <libopencm3/cm3/scb.h>
 #include <libopencm3/stm32/iwdg.h>
 
-#include "boards/generic_stm32f107_dual.h"
+#include "boards/board.h"
 #include "odn_flash.h"
 #include "install.h"
 
