@@ -212,6 +212,12 @@ int main(void)
     assert(starter_config.ip == a.ip && starter_port_settings[0].protocol == ODN_PORT_SACN);
     assert(starter_port_settings[0].universe == 23 && !starter_port_settings[1].enabled &&
            starter_port_settings[0].switch_action == ODN_SWITCH_IDENTIFY && starter_port_settings[0].loss == ODN_PORT_SCENE);
+    struct odn_port_config broadcast_ports[STARTER_PORT_COUNT];
+    memcpy(broadcast_ports, starter_port_settings, sizeof broadcast_ports);
+    broadcast_ports[0].protocol = ODN_PORT_ARTNET; broadcast_ports[0].input_destination = UINT32_MAX;
+    assert(starter_port_settings_valid(broadcast_ports));
+    broadcast_ports[0].protocol = ODN_PORT_SACN; broadcast_ports[0].universe = 23;
+    assert(!starter_port_settings_valid(broadcast_ports));
     struct node_config changed = starter_config;
     strcpy(changed.name, "Renamed");
     assert(starter_config_save(&changed)); reload("Renamed");
@@ -301,6 +307,18 @@ int main(void)
     assert(!starter_config_save(&b) && operation == 0);
     reload("First"); /* Startup falls back to the previous valid record. */
     assert(scene_byte(0, 0) == 0);
+    reset_flash();
+    struct node_config discover_config = starter_config; discover_config.legacy_artpoll = 1;
+    assert(starter_config_save(&discover_config)); reload("OpenDMXNode");
+    assert(starter_config.legacy_artpoll == 1);
+    discover_config.legacy_artpoll = 2; assert(!starter_config_valid(&discover_config));
+    struct odn_port_config persisted_broadcast[STARTER_PORT_COUNT];
+    memcpy(persisted_broadcast, starter_port_settings, sizeof persisted_broadcast);
+    persisted_broadcast[0].direction = ODN_PORT_INPUT;
+    persisted_broadcast[0].input_destination = UINT32_MAX;
+    assert(starter_port_settings_save(persisted_broadcast));
+    reload("OpenDMXNode");
+    assert(starter_port_settings[0].direction == ODN_PORT_INPUT && starter_port_settings[0].input_destination == UINT32_MAX);
     assert(munmap(p, 2 * ODN_FLASH_PAGE) == 0);
     puts("configuration persistence tests passed");
 }

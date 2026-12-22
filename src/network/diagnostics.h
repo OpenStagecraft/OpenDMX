@@ -4,6 +4,7 @@
 #include <stdbool.h>
 /* True only while the default interface is up, linked, and has an IPv4 address. */
 bool odn_network_ready(void);
+bool odn_network_broadcast_address(uint32_t *address);
 /* Runtime counters and link status reported by the management API. */
 struct odn_diagnostics {
     uint32_t uptime_ms, phy_basic_status, phy_special_status;

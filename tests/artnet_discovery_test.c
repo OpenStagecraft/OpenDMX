@@ -6,7 +6,9 @@
 #include <string.h>
 static struct odn_artnet_udp_handlers handlers;
 static uint32_t clock_ms, random_value;
-static unsigned sends;
+static unsigned sends, polls, broadcast_replies;
+static bool broadcast_ready = true;
+bool odn_network_broadcast_address(uint32_t *ip) { if (!broadcast_ready) return false; *ip = 0xc0a801ff; return true; }
 static bool send_error;
 static bool input_enabled;
 static uint8_t reply[ODN_ARTPOLL_REPLY_SIZE];
@@ -14,7 +16,16 @@ static uint8_t bind_indices[16], net_fields[16], merge_fields[16];
 static ip_addr_t destination;
 void odn_artnet_udp_set_poll_handler(odn_artnet_poll_handler fn, void *ctx) { handlers.poll = fn; handlers.ctx = ctx; }
 bool odn_artnet_udp_send(const ip_addr_t *dst, const void *data, uint16_t len)
-{ assert(len == sizeof reply && sends < 16); destination = *dst; memcpy(reply, data, len); bind_indices[sends] = reply[211]; net_fields[sends] = reply[18]; merge_fields[sends] = reply[182]; ++sends; return !send_error; }
+{
+    destination = *dst;
+    if (len == 14) {
+        assert(!memcmp(data, "Art-Net\0\0\x20\0\x0e", 12)); ++polls;
+        assert(ip4_addr4(ip_2_ip4(dst)) == 255); return !send_error;
+    }
+    assert(len == sizeof reply && sends < 16);
+    if (ip4_addr4(ip_2_ip4(dst)) == 255) ++broadcast_replies;
+    memcpy(reply, data, len); bind_indices[sends] = reply[211]; net_fields[sends] = reply[18]; merge_fields[sends] = reply[182]; ++sends; return !send_error;
+}
 u32_t sys_now(void) { return clock_ms; }
 uint32_t odn_network_random(void) { return random_value; }
 u8_t dhcp_supplied_address(const struct netif *n) { (void)n; return 1; }
@@ -73,5 +84,19 @@ int main(void)
     input_enabled = true; poll.flags = 0x20; poll.target_bottom = poll.target_top = 0x1234;
     handlers.poll(handlers.ctx, &poll, &controller, 6454); odn_artnet_discovery_service(2000);
     assert(sends == 10 && reply[174] == 0x40 && reply[178] == 0x80 && reply[186] == 4 && reply[190] == 0);
+    /* Optional legacy mode polls the current subnet and sends unicast and broadcast copies. */
+    odn_artnet_discovery_set_broadcast(true);
+    odn_artnet_discovery_service(2001); assert(polls == 1);
+    odn_artnet_discovery_service(4800); assert(polls == 1);
+    odn_artnet_discovery_service(4801); assert(polls == 2);
+    broadcast_ready = false; odn_artnet_discovery_service(8000); assert(polls == 2);
+    broadcast_ready = true; odn_artnet_discovery_service(8001); assert(polls == 3);
+    clock_ms = 8002; poll.flags = 0;
+    handlers.poll(handlers.ctx, &poll, &controller, 6454); odn_artnet_discovery_service(8002);
+    assert(sends == 14 && broadcast_replies == 2);
+    odn_artnet_discovery_set_broadcast(false);
+    odn_artnet_discovery_service(12000); assert(polls == 3);
+    clock_ms = 12000; handlers.poll(handlers.ctx, &poll, &controller, 6454);
+    odn_artnet_discovery_service(12000); assert(sends == 16 && broadcast_replies == 2);
     puts("Art-Net discovery checks passed");
 }

@@ -42,7 +42,7 @@ All are GET requests and require no password:
 
 | Path | Response |
 | --- | --- |
-| `/api/config.json` | Board and firmware version; saved name, addressing `mode`, `dhcp`, `ip`, `mask`, `gateway`; current and calculated automatic addresses. Mode: 0 custom, 1 DHCP, 2 automatic 2/8, 3 automatic 10/8. |
+| `/api/config.json` | Board and firmware version; saved name, addressing `mode`, `dhcp`, `ip`, `mask`, `gateway`; current and calculated automatic addresses, and `artpoll` (0 off, 1 legacy broadcast discovery). Mode: 0 custom, 1 DHCP, 2 automatic 2/8, 3 automatic 10/8. |
 | `/api/ports.json` | `ready`, `locked`, actual output `ports`, `input_active`, per-port `applying` flags, and saved `settings` for both ports. While `applying` is true, a port transition is being retried and its new mode is not yet active. Port arrays are zero-indexed: 0 is port 1. Active input routes are reflected by `input_active`, even when output `ports[].protocol` is 0. |
 | `/api/diagnostics.json` | Uptime, reset/watchdog, link/PHY, memory, packet and per-port input/output counters. `inputs[].send_failures_offline` is the subset of send failures observed while the interface was down, unlinked or lacked an IPv4 address; it records correlation, not the exact UDP error. `c_heap_committed`, `c_heap_peak`, `c_heap_limit` and `c_heap_failures` describe the C runtime program break in bytes and rejected requests, independently of lwIP's heap. Committed bytes can include freed blocks retained for reuse; they are not live allocations. The sampled RAM gap is not a worst-case free-memory measurement. |
 | `/api/identify.json` | Temporary identification light state in `active`. |
@@ -64,7 +64,7 @@ All require the headers above; bodies are raw bytes unless otherwise noted.
 
 ## Configuration POSTs
 
-`/api/config` accepts an ASCII `key=value&...` body, up to 320 bytes, containing `name`, `dhcp`, `ip`, `mask` and `gateway`, and optionally `mode`. No URL percent-decoding is implemented. Name is 1–23 ASCII letters, digits or hyphens, with no leading or trailing hyphen. `dhcp` is 0 or 1 and must agree with mode 1. Modes are 0 custom, 1 DHCP, 2 automatic 2/8, 3 automatic 10/8. Supply dotted-decimal addresses even when a non-custom mode is selected; `0.0.0.0` may be used for unused fields. A name-only save applies live. Static-to-static changes apply after a short delay and return `reconnect: true`; reconnect at the chosen custom or automatic address. Switching to or from DHCP currently restarts.
+`/api/config` accepts an ASCII `key=value&...` body, up to 320 bytes, containing `name`, `dhcp`, `ip`, `mask` and `gateway`, and optionally `mode` and `artpoll`. When `artpoll` is omitted, its existing setting is preserved. `artpoll=1` sends periodic subnet-directed ArtPoll packets and broadcast copies of ArtPollReply, in addition to standard unicast replies; it defaults to 0. Broadcast replies are legacy behavior and do not comply with Art-Net 4. The node does not use replies to build an automatic subscriber list. No URL percent-decoding is implemented. Name is 1–23 ASCII letters, digits or hyphens, with no leading or trailing hyphen. `dhcp` is 0 or 1 and must agree with mode 1. Modes are 0 custom, 1 DHCP, 2 automatic 2/8, 3 automatic 10/8. Supply dotted-decimal addresses even when a non-custom mode is selected; `0.0.0.0` may be used for unused fields. A name-only save applies live. Static-to-static changes apply after a short delay and return `reconnect: true`; reconnect at the chosen custom or automatic address. Switching to or from DHCP currently restarts.
 
 `/api/ports` uses the same ASCII format and must include all ten fields for **both** zero-indexed ports (`p0...` and `p1...`); partial updates and repeated fields are rejected. Read `/api/ports.json` first and preserve settings not being changed.
 
@@ -77,11 +77,13 @@ All require the headers above; bodies are raw bytes unless otherwise noted.
 | `l` | Loss: 0 hold, 1 blackout, 2 saved scene. |
 | `t` | Loss timeout in milliseconds, 100–86400000. |
 | `s` | Switch action: 0 none, 1 input override, 2 output override, 3 blackout, 4 test, 5 scene, 6 identify, 7 web lock. |
-| `a` | Input destination IPv4. Art-Net input requires unicast; `0.0.0.0` selects multicast for sACN input. |
+| `a` | Input destination IPv4. For Art-Net input, a unicast address selects unicast; `255.255.255.255` is the explicit legacy-broadcast selector and sends to the current subnet-directed broadcast, not the literal limited broadcast. For sACN input, `0.0.0.0` selects multicast. |
 | `c` | Output channels, 1–512. |
 | `r` | Output refresh interval in microseconds, 25000–1000000. |
 
 Example body: `p0p=1&p0u=42&p0m=0&p0l=0&p0t=2500&p0s=0&p0d=0&p0a=2.1.2.3&p0c=512&p0r=25000&p1p=1&p1u=43&p1m=0&p1l=0&p1t=2500&p1s=0&p1d=1&p1a=0.0.0.0&p1c=512&p1r=25000`.
+
+Legacy ArtDmx broadcast is not Art-Net 4 compliant and can create feedback loops. It requires a connected IPv4 subnet with a valid directed broadcast; /31 and /32 have no usable subnet broadcast. The broadcast destination follows live network changes.
 
 Before changing a physical port to output, ensure the connected port is not also driving the cable and avoid feedback loops. Some combinations, including two sACN inputs sharing a universe, are rejected. A successful port configuration save normally applies live and returns `restart: false`. Routing changes are asynchronous; poll `applying` until the relevant flags clear. A failure to initialize the live reconfiguration path falls back to a restart.
 

@@ -15,6 +15,8 @@ int main(void)
     assert(!odn_input_forward_init(&f, ODN_INPUT_SACN, 2, 0xefff0001, 1000, cid, "node", send_packet, 0));
     uint8_t invalid_cid[16] = {1};
     assert(!odn_input_forward_init(&f, ODN_INPUT_SACN, 1, 0xefff0001, 1000, invalid_cid, "node", send_packet, 0));
+    assert(odn_input_forward_init(&f, ODN_INPUT_ARTNET, 42, ODN_ARTNET_BROADCAST_DESTINATION, 1000, 0, "node", send_packet, 0));
+    assert(!odn_input_forward_init(&f, ODN_INPUT_SACN, 123, ODN_ARTNET_BROADCAST_DESTINATION, 1000, cid, "node", send_packet, 0));
     assert(odn_input_forward_init(&f, ODN_INPUT_ARTNET, 42, 0x02010203, 1000, 0, "node", send_packet, 0));
     assert(odn_input_forward_frame(&f,frame,sizeof frame,0));
     struct odn_artdmx a; assert(odn_artdmx_parse(last,last_len,&a));

@@ -12,8 +12,9 @@ bool odn_input_forward_init(struct odn_input_forward *f, enum odn_input_protocol
         (protocol != ODN_INPUT_ARTNET && protocol != ODN_INPUT_SACN)) return false;
     uint32_t first = destination >> 24;
     bool unicast = first > 0 && first < 224 && first != 127;
+    bool broadcast = protocol == ODN_INPUT_ARTNET && destination == ODN_ARTNET_BROADCAST_DESTINATION;
     bool multicast = protocol == ODN_INPUT_SACN && destination == (UINT32_C(0xefff0000) | universe);
-    if ((!unicast && !multicast) || (protocol == ODN_INPUT_ARTNET && universe > 32767) ||
+    if ((!unicast && !multicast && !broadcast) || (protocol == ODN_INPUT_ARTNET && universe > 32767) ||
         (protocol == ODN_INPUT_SACN && (!universe || universe > 63999 || !cid))) return false;
     size_t name_len = 0; while (name_len < 64 && name[name_len]) ++name_len;
     if (name_len == 64) return false;

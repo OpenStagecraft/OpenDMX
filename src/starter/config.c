@@ -8,6 +8,7 @@
 #include "odn_flash.h"
 #include "odn_lighting_defaults.h"
 #include "port_config_codec.h"
+#include "input_forward.h"
 #include <string.h>
 
 enum { CONFIG_SCHEMA_OLD = 1, CONFIG_SCHEMA_PORTS = 2, CONFIG_SCHEMA_SCENES = 3, CONFIG_SCHEMA = 4, RESET_HOLD_MS = 750,
@@ -47,6 +48,8 @@ struct config_record_v4 {
     uint32_t crc;
     uint16_t commit;
 };
+_Static_assert(sizeof(struct node_config) == 40 && offsetof(struct node_config, legacy_artpoll) == 38,
+               "legacy discovery must retain the stored node configuration layout");
 _Static_assert(offsetof(struct config_record_v3, scenes) == offsetof(struct config_record_v4, scenes), "scene layout changed");
 _Static_assert(offsetof(struct config_record_v2, crc) == 96, "schema 2 layout");
 _Static_assert(offsetof(struct config_record_v2, commit) == 100, "schema 2 commit layout");
@@ -90,6 +93,8 @@ bool starter_port_settings_valid(const struct odn_port_config *ports)
     for (unsigned i = 0; i < STARTER_PORT_COUNT; ++i) {
         uint32_t first = ports[i].input_destination >> 24;
         bool valid_destination = first > 0 && first < 224 && first != 127;
+        if (ports[i].protocol == ODN_PORT_ARTNET && ports[i].input_destination == ODN_ARTNET_BROADCAST_DESTINATION)
+            valid_destination = true;
         if ((ports[i].input_destination && !valid_destination) ||
             (ports[i].enabled && (ports[i].direction == ODN_PORT_INPUT || ports[i].switch_action == ODN_SWITCH_INPUT) &&
              ports[i].protocol == ODN_PORT_ARTNET && !valid_destination) ||
@@ -135,7 +140,7 @@ bool starter_config_valid(const struct node_config *config)
         }
     }
     if (length == 0 || length == sizeof(config->name) || config->name[0] == '-' ||
-        config->name[length - 1] == '-' || config->dhcp > 1 || config->auto_mode > 2 ||
+        config->name[length - 1] == '-' || config->dhcp > 1 || config->auto_mode > 2 || config->legacy_artpoll > 1 ||
         (config->dhcp && config->auto_mode)) {
         return false;
     }

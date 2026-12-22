@@ -29,6 +29,8 @@ static bool send_frame(void *ctx, enum odn_input_protocol protocol, uint32_t des
 {
     unsigned port = (unsigned)(uintptr_t)ctx - 1u;
     ip_addr_t address;
+    if (protocol == ODN_INPUT_ARTNET && destination == ODN_ARTNET_BROADCAST_DESTINATION &&
+        !odn_network_broadcast_address(&destination)) return false;
     IP4_ADDR(&address, destination >> 24, (destination >> 16) & 255, (destination >> 8) & 255, destination & 255);
     bool sent = protocol == ODN_INPUT_ARTNET ? odn_artnet_udp_send(&address, packet, length) :
                                                odn_sacn_udp_send(&address, packet, length);

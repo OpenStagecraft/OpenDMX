@@ -46,6 +46,8 @@ static void receive(void *arg, struct udp_pcb *pcb, struct pbuf *packet,
         } else if (odn_artpoll_parse(data, size, &poll)) {
             ++odn_artnet_stats.poll_packets;
             if (callbacks.poll) callbacks.poll(poll_context, &poll, source, source_port);
+        } else if (size >= 207 && !memcmp(data, "Art-Net\0", 8) && data[8] == 0 && data[9] == 0x21) {
+            /* Discovery replies are valid but subscriber discovery is not implemented. */
         } else ++odn_artnet_stats.rejected_packets;
     }
     pbuf_free(packet);

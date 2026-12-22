@@ -21,6 +21,7 @@
 #include "../network/c_heap.h"
 #include "../network/network_change.h"
 #include "../network/artnet_udp.h"
+#include "../network/artnet_discovery.h"
 #include "../network/sacn_udp.h"
 #include "switches.h"
 #include "input.h"
@@ -78,7 +79,7 @@ static bool ipv4_parse(const char *value, uint32_t *address)
 
 static bool parse_config(char *body, struct node_config *config)
 {
-    enum { NAME = 1, DHCP = 2, IP = 4, MASK = 8, GATEWAY = 16, MODE = 32 };
+    enum { NAME = 1, DHCP = 2, IP = 4, MASK = 8, GATEWAY = 16, MODE = 32, ARTPOLL = 64 };
     unsigned int seen = 0;
     unsigned mode = 0;
     while (*body) {
@@ -104,6 +105,8 @@ static bool parse_config(char *body, struct node_config *config)
             field = DHCP;
         } else if (strcmp(part, "mode") == 0 && value[0] >= '0' && value[0] <= '3' && value[1] == '\0') {
             mode = (unsigned)(value[0] - '0'); field = MODE;
+        } else if (strcmp(part, "artpoll") == 0 && (strcmp(value, "0") == 0 || strcmp(value, "1") == 0)) {
+            config->legacy_artpoll = (uint8_t)(value[0] - '0'); field = ARTPOLL;
         } else if (strcmp(part, "ip") == 0 && ipv4_parse(value, &config->ip)) {
             field = IP;
         } else if (strcmp(part, "mask") == 0 && ipv4_parse(value, &config->mask)) {
@@ -405,7 +408,7 @@ void httpd_post_finished(void *connection, char *response, u16_t response_size)
         if (!post.failed && post.received == post.expected) {
             switch (post.kind) {
             case REQUEST_CONFIG: {
-                struct node_config config = {0};
+                struct node_config config = { .legacy_artpoll = starter_config.legacy_artpoll };
                 bool valid = memchr(post.form, '\0', post.received) == NULL && parse_config(post.form, &config);
                 bool same_network = valid && config.dhcp == starter_config.dhcp &&
                     (config.dhcp || (config.auto_mode == starter_config.auto_mode &&
@@ -424,6 +427,7 @@ void httpd_post_finished(void *connection, char *response, u16_t response_size)
                 }
                 if (ok && (same_network || network_change)) {
                     starter_config = config;
+                    odn_artnet_discovery_set_broadcast(config.legacy_artpoll != 0);
                     starter_input_set_name(starter_config.name);
                     live_applied = true;
                 }
@@ -625,10 +629,10 @@ int fs_open_custom(struct fs_file *file, const char *name)
         const int length = snprintf(body, sizeof(body),
             "{\"board\":\"%s\",\"version\":\"%s\",\"name\":\"%s\",\"dhcp\":%u,\"mode\":%u,"
             "\"ip\":\"%s\",\"mask\":\"%s\",\"gateway\":\"%s\","
-            "\"current_ip\":\"%s\",\"auto2_ip\":\"%s\",\"auto10_ip\":\"%s\"}",
+            "\"current_ip\":\"%s\",\"auto2_ip\":\"%s\",\"auto10_ip\":\"%s\",\"artpoll\":%u}",
             BOARD_NAME, ODN_STARTER_VERSION, config->name, config->dhcp,
             config->auto_mode ? (unsigned)config->auto_mode + 1 : config->dhcp ? 1u : 0u,
-            ip, mask, gateway, current, auto2, auto10);
+            ip, mask, gateway, current, auto2, auto10, (unsigned)config->legacy_artpoll);
         return length >= 0 && (size_t)length < sizeof(body) ? json_file(file, body, true) : 0;
     }
     if (strcmp(name, "/api/ports.json") == 0) {

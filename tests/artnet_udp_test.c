@@ -67,13 +67,19 @@ int main(void)
     uint8_t poll_data[] = {'A','r','t','-','N','e','t',0,0,0x20,0,14,0x20,0};
     struct pbuf p = {.payload = poll_data, .len = sizeof poll_data, .tot_len = sizeof poll_data};
     deliver(&p); assert(poll_count == 1 && odn_artnet_stats.poll_packets == 1 && freed == 3);
+    uint8_t poll_reply[207] = {'A','r','t','-','N','e','t',0,0,0x21};
+    struct pbuf reply = {.payload = poll_reply, .len = sizeof poll_reply, .tot_len = sizeof poll_reply};
+    unsigned rejected = odn_artnet_stats.rejected_packets, before_free = freed;
+    deliver(&reply); assert(odn_artnet_stats.rejected_packets == rejected && freed == before_free + 1);
+    reply.len = reply.tot_len = 206; deliver(&reply);
+    assert(odn_artnet_stats.rejected_packets == rejected + 1 && freed == before_free + 2);
     odn_artnet_udp_set_handlers(NULL); deliver(&p);
-    assert(poll_count == 1 && odn_artnet_stats.poll_packets == 2 && freed == 4);
+    assert(poll_count == 1 && odn_artnet_stats.poll_packets == 2 && freed == 6);
     assert(odn_artnet_udp_send(&ip_addr_any, poll_data, sizeof poll_data));
-    assert(sent == 1 && freed == 5 && !memcmp(senddata, poll_data, sizeof poll_data));
+    assert(sent == 1 && freed == 7 && !memcmp(senddata, poll_data, sizeof poll_data));
     send_error = true; assert(!odn_artnet_udp_send(&ip_addr_any, poll_data, sizeof poll_data));
-    assert(sent == 2 && freed == 6);
+    assert(sent == 2 && freed == 8);
     no_buffer = true; assert(!odn_artnet_udp_send(&ip_addr_any, poll_data, sizeof poll_data));
-    assert(sent == 2 && freed == 6);
+    assert(sent == 2 && freed == 8);
     puts("Art-Net UDP checks passed");
 }

@@ -74,6 +74,12 @@ bool odn_network_ready(void)
     return netif_default && netif_is_up(netif_default) && netif_is_link_up(netif_default) &&
            !ip4_addr_isany_val(*netif_ip4_addr(netif_default));
 }
+bool odn_network_broadcast_address(uint32_t *address)
+{
+    if (!odn_network_ready()) return false;
+    return odn_ipv4_broadcast(lwip_ntohl(ip4_addr_get_u32(netif_ip4_addr(netif_default))),
+                              lwip_ntohl(ip4_addr_get_u32(netif_ip4_netmask(netif_default))), address);
+}
 static uint32_t random_state;
 static _Alignas(4) uint8_t dma_memory[(TX_SLOTS + RX_SLOTS) * (FRAME_SIZE + ETH_DES_STD_SIZE)];
 
@@ -410,8 +416,10 @@ int main(void)
             if (!use_dhcp || dhcp_start(&ethernet) == ERR_OK) {
                 httpd_init();
                 bool artnet_ready = odn_artnet_udp_init(NULL) && starter_artnet_router_init();
-                if (artnet_ready)
+                if (artnet_ready) {
                     odn_artnet_discovery_init(&ethernet, starter_config.name, starter_artnet_routes(), starter_artnet_port_status, starter_input_artnet);
+                    odn_artnet_discovery_set_broadcast(starter_config.legacy_artpoll != 0);
+                }
                 bool ports_ready = artnet_ready && odn_sacn_udp_init(&ethernet, NULL, NULL) && starter_sacn_router_init();
                 if (ports_ready) ports_ready = apply_saved_ports();
                 if (ports_ready) starter_input_init();

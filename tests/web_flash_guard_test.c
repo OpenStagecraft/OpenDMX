@@ -25,6 +25,8 @@ bool odn_stm32_rx_get_debug(unsigned port, struct odn_rx_debug_stats *out)
 #include <string.h>
 static unsigned begins, ends, saves, resets, scene_updates;
 static bool scenes_available = true;
+static bool broadcast_discovery;
+void odn_artnet_discovery_set_broadcast(bool enabled) { broadcast_discovery = enabled; }
 static bool identify_active;
 void starter_identify_set(bool enabled) { identify_active = enabled; }
 bool starter_identify_active(void) { return identify_active; }
@@ -251,7 +253,7 @@ int main(void)
     httpd_post_finished(&conn1, response, sizeof response);
     assert(!strcmp(response, "/api/error.json") && saves == 3);
     /* A name-only save is applied live; an address change still schedules a restart. */
-    starter_config = (struct node_config){.name = "Node", .dhcp = 1};
+    starter_config = (struct node_config){.name = "Node", .dhcp = 1, .legacy_artpoll = 1};
     const char name_only[] = "name=NewName&dhcp=1&mode=1&ip=0.0.0.0&mask=0.0.0.0&gateway=0.0.0.0";
     struct pbuf np = {.payload = (void *)name_only, .len = sizeof name_only - 1, .tot_len = sizeof name_only - 1};
     unsigned prior_resets = resets;
@@ -260,7 +262,16 @@ int main(void)
     assert(httpd_post_receive_data(&conn1, &np) == ERR_OK);
     httpd_post_finished(&conn1, response, sizeof response);
     assert(!strcmp(response, "/api/config-saved.json") && resets == prior_resets && name_updates == 1);
-    assert(!strcmp(starter_config.name, "NewName"));
+    assert(!strcmp(starter_config.name, "NewName") && starter_config.legacy_artpoll == 1 && broadcast_discovery);
+    assert(fs_open_custom(&file, "/api/config.json") && strstr(file.data, "\"artpoll\":1"));
+    fs_close_custom(&file);
+    const char discover_off[] = "name=NewName&dhcp=1&mode=1&ip=0.0.0.0&mask=0.0.0.0&gateway=0.0.0.0&artpoll=0";
+    struct pbuf dp = {.payload = (void *)discover_off, .len = sizeof discover_off - 1, .tot_len = sizeof discover_off - 1};
+    assert(httpd_post_begin(&conn1, "/api/config", headers, sizeof headers - 1, sizeof discover_off - 1,
+                            response, sizeof response, &window) == ERR_OK);
+    assert(httpd_post_receive_data(&conn1, &dp) == ERR_OK);
+    httpd_post_finished(&conn1, response, sizeof response);
+    assert(!starter_config.legacy_artpoll && !broadcast_discovery && !strcmp(response, "/api/config-saved.json"));
     /* Static address changes schedule a reconnect without a reboot. */
     starter_config = (struct node_config){.name = "Node", .ip = 0x0201020a, .mask = 0xff000000};
     const char static_change[] = "name=Node&dhcp=0&mode=0&ip=2.1.2.11&mask=255.0.0.0&gateway=0.0.0.0";

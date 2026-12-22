@@ -4,7 +4,7 @@
 
 Each supported port can be disabled or configured independently for DMX input or output using Art-Net or sACN. Set the universe, destination for inputs, and the output channel count and refresh interval. Output defaults are 512 channels and 25 ms. Art-Net output supports HTP or LTP merging. sACN output tracks up to two sources, selects the highest priority, and HTP-merges equal priorities; source selection and interoperability need further validation.
 
-For DMX input, Art-Net forwards to a configured unicast IP. sACN forwards by multicast by default or to a configured unicast IP. Short output frames are zero-padded and long frames are truncated to the configured channel count. Synchronized sACN and universe discovery are incomplete; broader standards and controller interoperability are still being reviewed.
+For DMX input, Art-Net forwards to a configured unicast IP or, when explicitly selected for legacy compatibility, the current subnet broadcast. ArtDmx broadcast is not Art-Net 4 compliant and can create feedback loops. Optional legacy discovery broadcasts ArtPoll requests and reply copies without automatic subscriber routing; broadcast replies are not Art-Net 4 compliant. sACN forwards by multicast by default or to a configured unicast IP. Short output frames are zero-padded and long frames are truncated to the configured channel count. Synchronized sACN and universe discovery are incomplete; broader standards and controller interoperability are still being reviewed.
 
 ## Signal loss and scenes
 

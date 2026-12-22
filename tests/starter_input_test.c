@@ -13,12 +13,14 @@ struct odn_port_config starter_port_settings[STARTER_PORT_COUNT];
 static odn_rx_frame_fn callback[2]; static void *callback_ctx[2];
 static unsigned starts, pauses, resumes, packets; static uint16_t last_universe;
 static uint8_t last_channel;
+static uint32_t last_destination;
 static bool switches[2];
 static bool resetting;
 static uint32_t clock_ms = 100;
 static unsigned sacn_terminations;
 static bool network_ready = true, send_ok = true;
 bool odn_network_ready(void) { return network_ready; }
+bool odn_network_broadcast_address(uint32_t *address) { if (!network_ready) return false; *address = 0x02ffffff; return true; }
 static enum starter_lighting_protocol outputs[2];
 void desig_get_unique_id(uint32_t *id) { id[0] = 1; id[1] = 2; id[2] = 3; }
 void odn_source_identity(const uint32_t id[3], uint8_t cid[16])
@@ -43,7 +45,7 @@ void odn_stm32_rx_stop(unsigned p) { assert(p == 0); }
 bool odn_artnet_udp_send(const ip_addr_t *destination, const void *data, uint16_t size)
 {
     struct odn_artdmx dmx; assert(destination && odn_artdmx_parse(data, size, &dmx));
-    ++packets; last_universe = dmx.port_address; last_channel = dmx.data[0]; return send_ok;
+    ++packets; last_destination = ip4_addr_get_u32(ip_2_ip4(destination)); last_universe = dmx.port_address; last_channel = dmx.data[0]; return send_ok;
 }
 bool odn_sacn_udp_send(const ip_addr_t *destination, const void *data, uint16_t size)
 { (void)destination; assert(size > 112); if (((const uint8_t *)data)[112] & 0x40) ++sacn_terminations; return true; }
@@ -97,5 +99,14 @@ int main(void)
     clock_ms = 300; starter_input_service(clock_ms);
     assert(!starter_input_reconfigure_pending(0) && starter_input_active(0) && sacn_terminations == 3);
     callback[0](callback_ctx[0], frame, sizeof frame); assert(last_universe == 42);
+    starter_port_settings[0].input_destination = UINT32_MAX;
+    assert(starter_input_reconfigure(1)); starter_input_service(clock_ms);
+    assert(starter_input_active(0));
+    callback[0](callback_ctx[0], frame, sizeof frame);
+    ip4_addr_t expected; IP4_ADDR(&expected, 2, 255, 255, 255);
+    assert(last_destination == ip4_addr_get_u32(&expected));
+    unsigned before = packets; network_ready = false;
+    callback[0](callback_ctx[0], frame, sizeof frame);
+    assert(packets == before); network_ready = true;
     puts("starter Art-Net input checks passed");
 }

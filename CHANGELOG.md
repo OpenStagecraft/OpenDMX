@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add opt-in legacy ArtDmx subnet broadcast and optional periodic ArtPoll broadcasts and broadcast reply copies, while retaining unicast replies.
 - Generate the minified CryptoJS browser bundle from its readable source during the build.
 
 ## 0.1.0-alpha.3 — 2026-12-21

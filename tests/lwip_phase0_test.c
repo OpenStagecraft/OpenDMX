@@ -17,6 +17,8 @@
 
 static uint32_t now_ms;
 static unsigned updates[2], replies;
+static uint32_t last_ip_destination;
+static uint8_t last_udp_opcode;
 static uint8_t last[2], reply[239];
 static uint8_t starter_scenes[STARTER_PORT_COUNT][513];
 const uint8_t *starter_scene_levels(unsigned port)
@@ -24,6 +26,7 @@ const uint8_t *starter_scene_levels(unsigned port)
 static bool auto_complete;
 u32_t sys_now(void) { return now_ms; }
 uint32_t odn_network_random(void) { return 0; }
+bool odn_network_broadcast_address(uint32_t *address) { *address = 0xc0a801ff; return true; }
 struct fake_port { struct odn_event_tx engine; unsigned index; uint32_t due, dma_due; bool armed, aborted; };
 static struct fake_port fp[2];
 static void fake_level(void *ctx, bool low) { (void)ctx; (void)low; }
@@ -61,8 +64,11 @@ static void advance(uint32_t ms)
 }
 static err_t output(struct netif *n, struct pbuf *p, const ip4_addr_t *dest)
 {
-    (void)n; (void)dest;
-    uint8_t header[28];
+    (void)n;
+    last_ip_destination = ip4_addr_get_u32(dest);
+    uint8_t header[28], prefix[10];
+    if (p->tot_len >= 38 && pbuf_copy_partial(p, prefix, sizeof prefix, 28) == sizeof prefix &&
+        !memcmp(prefix, "Art-Net\0", 8)) last_udp_opcode = prefix[9];
     if (p->tot_len >= 28 && pbuf_copy_partial(p, header, 28, 0) == 28 && header[9] == 17 &&
         p->tot_len >= 28 + sizeof reply && pbuf_copy_partial(p, reply, sizeof reply, 28) == sizeof reply)
         ++replies;
@@ -162,5 +168,17 @@ int main(void)
     inject(&n, 0xefff0001, 5568, sacn, sizeof sacn);
     for (uint32_t t = 2040; t < 2100; ++t) advance(t);
     assert(last[0] == 123 && last[1] == 124);
+    /* The Art-Net socket can transmit to the interface's directed broadcast. */
+    ip_addr_t broadcast; IP_ADDR4(&broadcast, 192,168,1,255);
+    assert(odn_artnet_udp_send(&broadcast, artdmx, sizeof artdmx));
+    assert(last_ip_destination == ip4_addr_get_u32(ip_2_ip4(&broadcast)));
+    odn_artnet_discovery_set_broadcast(true);
+    odn_artnet_discovery_service(now_ms);
+    assert(last_udp_opcode == 0x20 && last_ip_destination == ip4_addr_get_u32(ip_2_ip4(&broadcast)));
+    unsigned previous_replies = replies;
+    inject(&n, 0xc0a80102, 6454, poll, sizeof poll);
+    odn_artnet_discovery_service(now_ms);
+    assert(replies == previous_replies + 2 && last_udp_opcode == 0x21 &&
+           last_ip_destination == ip4_addr_get_u32(ip_2_ip4(&broadcast)));
     puts("real lwIP Art-Net and sACN integration checks passed");
 }

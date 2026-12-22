@@ -16,7 +16,8 @@ struct node_config {
     uint32_t gateway;
     uint8_t dhcp;
     uint8_t auto_mode; /* 0 custom/DHCP, 1 Art-Net 2/8, 2 Art-Net 10/8 */
-    uint8_t reserved[2];
+    uint8_t legacy_artpoll; /* formerly reserved; 0 for existing configurations */
+    uint8_t reserved;
 };
 
 extern struct node_config starter_config;

@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Persisted destination sentinel: send legacy ArtDmx to the active subnet broadcast. */
+#define ODN_ARTNET_BROADCAST_DESTINATION UINT32_MAX
 enum odn_input_protocol { ODN_INPUT_ARTNET = 1, ODN_INPUT_SACN = 2 };
 typedef bool (*odn_input_send_fn)(void *ctx, enum odn_input_protocol protocol,
                                   uint32_t destination, const uint8_t *packet, size_t length);

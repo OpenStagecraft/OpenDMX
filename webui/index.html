@@ -61,7 +61,7 @@
     <p>DMX pauses while saving. Routing and direction changes may take a moment to apply.</p>
     <p>Switch actions apply while the switch is on. Direction overrides restore the saved direction when released. The test action sets output channels to 25%. Configure saved scenes on the Scenes page.</p>
     <p>The signal-loss timer starts after the first received frame. Saved scenes default to zero on every channel.</p>
-    <p>Art-Net input requires a unicast destination. For sACN input, use 0.0.0.0 for multicast or enter a unicast destination.</p>
+    <p>Art-Net input defaults to a unicast destination. Legacy broadcast sends DMX to every node on the local subnet and is not Art-Net 4 compliant; avoid routing the same universe back into a connected input. For sACN input, use 0.0.0.0 for multicast or enter a unicast destination.</p>
   </section>
   <section data-page="scenes" hidden>
     <h2>Saved scenes</h2>
@@ -88,6 +88,8 @@
         <label>Subnet mask <input id="mask" inputmode="decimal"></label>
         <label>Gateway <input id="gateway" inputmode="decimal" placeholder="Optional"></label>
       </div>
+      <label>Legacy Art-Net discovery <select id="artpoll"><option value="0">Off</option><option value="1">Broadcast polls and reply copies</option></select></label>
+      <p>Legacy discovery sends periodic subnet ArtPoll broadcasts and broadcast copies of replies. Broadcast replies are not Art-Net 4 compliant; standard unicast replies remain enabled.</p>
       <p id="network-unsaved" role="status" hidden>Unsaved changes.</p>
       <button type="submit" disabled>Save network settings</button>
       <p>Changing between static addresses reconnects the page. Switching to or from DHCP restarts the node.</p>
@@ -236,6 +238,7 @@
         <label>Universe <input type="number" id="p${i}u" min="0" max="32767" required></label>
         <label>Output channels <input type="number" id="p${i}c" min="1" max="512" required></label>
         <label>Output refresh interval (ms) <input type="number" id="p${i}r" min="25" max="1000" step="0.001" required></label>
+        <label>Art-Net input delivery <select id="p${i}b"><option value="0">Unicast</option><option value="1">Broadcast (legacy)</option></select></label>
         <label>Input destination <input id="p${i}a" inputmode="decimal" placeholder="0.0.0.0 for sACN multicast" required></label>
         <label>Art-Net merge <select id="p${i}m"><option value="0">HTP</option><option value="1">LTP</option></select></label>
         <label>On signal loss <select id="p${i}l"><option value="0">Hold last</option><option value="1">Blackout</option><option value="2">Recall saved scene</option></select></label>
@@ -244,17 +247,28 @@
       fields.append(group);
       for (const [key, value] of Object.entries({p: port.protocol, u: port.universe, m: port.merge, l: port.loss, t: port.timeout, s: port.switch_action, d: port.direction, a: port.input_destination, c: port.slots, r: port.refresh_us / 1000}))
         byId(`p${i}${key}`).value = String(value);
+      byId(`p${i}b`).value = port.protocol === 1 && port.input_destination === '255.255.255.255' ? '1' : '0';
       const updateProtocol = () => {
         const protocolSelect = byId(`p${i}p`), isInput = byId(`p${i}d`).value === '0';
         const mayInput = isInput || byId(`p${i}s`).value === '1';
         const protocol = protocolSelect.value, universe = byId(`p${i}u`), merge = byId(`p${i}m`);
         universe.min = protocol === '2' ? '1' : '0'; universe.max = protocol === '2' ? '63999' : '32767';
         merge.disabled = protocol !== '1' || isInput;
-        byId(`p${i}a`).disabled = !mayInput || protocol === '0';
+        const broadcast = mayInput && protocol === '1' && byId(`p${i}b`).value === '1';
+        const delivery = byId(`p${i}b`), destination = byId(`p${i}a`);
+        if (protocol === '2' && destination.value === '255.255.255.255') destination.value = '0.0.0.0';
+        delivery.disabled = !mayInput || protocol !== '1'; delivery.parentElement.hidden = delivery.disabled;
+        destination.disabled = !mayInput || protocol === '0' || broadcast;
+        destination.parentElement.hidden = broadcast;
       };
       byId(`p${i}p`).addEventListener('change', updateProtocol);
       byId(`p${i}d`).addEventListener('change', updateProtocol);
-      byId(`p${i}s`).addEventListener('change', updateProtocol); updateProtocol();
+      byId(`p${i}s`).addEventListener('change', updateProtocol);
+      byId(`p${i}b`).addEventListener('change', () => {
+        if (byId(`p${i}b`).value === '0' && byId(`p${i}a`).value === '255.255.255.255') byId(`p${i}a`).value = '';
+        updateProtocol();
+      });
+      updateProtocol();
     });
     if (page === 'ports') watchForm('port-settings', 'ports-unsaved');
     byId('port-settings').querySelector('button').disabled = false;
@@ -273,6 +287,7 @@
     byId('device').value = config.name;
     for (const key of ['ip', 'mask', 'gateway']) byId(key).value = config[key];
     byId('mode').value = String(config.mode);
+    byId('artpoll').value = String(config.artpoll || 0);
     if (page === 'network') watchForm('settings', 'network-unsaved');
     byId('settings').querySelector('button').disabled = false;
     updateStatic();
@@ -408,17 +423,25 @@
     event.preventDefault();
     const submitted = formValues(event.currentTarget);
     const fields = new URLSearchParams({name: byId('device').value, mode: byId('mode').value,
-      dhcp: byId('mode').value === '1' ? '1' : '0'});
+      dhcp: byId('mode').value === '1' ? '1' : '0', artpoll: byId('artpoll').value});
     for (const key of ['ip', 'mask', 'gateway']) fields.set(key, byId(key).value || '0.0.0.0');
     post('/api/config', fields, event.submitter, () => markSaved('settings', submitted));
   });
   byId('port-settings').addEventListener('submit', event => {
     event.preventDefault();
     const submitted = formValues(event.currentTarget);
+    for (let i = 0; i < 2; ++i) {
+      const destination = byId(`p${i}a`);
+      if (byId(`p${i}p`).value === '1' && byId(`p${i}b`).value === '0' && destination.value === '255.255.255.255') {
+        status.textContent = 'Select Broadcast (legacy) to use broadcast delivery.';
+        destination.focus(); return;
+      }
+    }
     const fields = new URLSearchParams();
     for (let i = 0; i < 2; ++i) for (const key of ['p', 'u', 'm', 'l', 't', 's', 'd', 'a', 'c', 'r']) {
       let value = byId(`p${i}${key}`).value || (key === 'a' ? '0.0.0.0' : '0');
       if (key === 'm' && byId(`p${i}p`).value === '2') value = '0';
+      if (key === 'a' && byId(`p${i}p`).value === '1' && byId(`p${i}b`).value === '1') value = '255.255.255.255';
       if (key === 'r') value = String(Math.round(Number(value) * 1000));
       fields.set(`p${i}${key}`, value);
     }

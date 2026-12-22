@@ -1,5 +1,6 @@
 #include "artnet_discovery.h"
 #include "artnet_udp.h"
+#include "diagnostics.h"
 #include <lwip/dhcp.h>
 #include <lwip/sys.h>
 #include <string.h>
@@ -13,6 +14,20 @@ static const struct odn_artnet_routes *node_routes;
 static uint8_t (*output_status)(unsigned, uint32_t);
 static bool (*input_status)(unsigned, uint16_t *, uint8_t *);
 static uint16_t reply_count;
+static bool broadcast_discovery, poll_started;
+static uint32_t last_poll;
+static bool broadcast_destination(ip_addr_t *out)
+{
+    uint32_t ip;
+    if (!odn_network_broadcast_address(&ip)) return false;
+    IP4_ADDR(out, ip >> 24, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255);
+    return true;
+}
+void odn_artnet_discovery_set_broadcast(bool enabled)
+{
+    if (broadcast_discovery != enabled) poll_started = false;
+    broadcast_discovery = enabled;
+}
 volatile struct odn_discovery_stats odn_discovery_stats;
 
 static struct odn_artnet_routes advertised_routes(void)
@@ -68,6 +83,14 @@ void odn_artnet_discovery_init(struct netif *interface, const char *name, const 
 void odn_artnet_discovery_service(uint32_t now)
 {
     if (!netif || ip4_addr_isany_val(*netif_ip4_addr(netif))) return;
+    ip_addr_t broadcast;
+    bool broadcast_ready = broadcast_discovery && broadcast_destination(&broadcast);
+    if (broadcast_ready && (!poll_started || (uint32_t)(now - last_poll) >= 2800)) {
+        static const uint8_t poll[] = {'A','r','t','-','N','e','t',0,0,0x20,0,14,0,0};
+        if (!odn_artnet_udp_send(&broadcast, poll, sizeof poll)) ++odn_discovery_stats.send_failures;
+        last_poll = now;
+        poll_started = true;
+    }
     for (unsigned i = 0; i < PENDING_REPLIES; ++i) {
         if (!pending[i].used || (int32_t)(now - pending[i].due) < 0) continue;
         struct odn_artnet_advertisement node = {0};
@@ -94,11 +117,18 @@ void odn_artnet_discovery_service(uint32_t now)
             if (!odn_artpoll_matches(&pending[i].poll, &node)) continue;
             node.reply_counter = reply_count;
             uint8_t reply[ODN_ARTPOLL_REPLY_SIZE];
-            if (odn_artpoll_reply_build(reply, sizeof reply, &node) &&
-                odn_artnet_udp_send(&pending[i].address, reply, sizeof reply)) {
-                reply_count = (reply_count + 1u) % 10000u;
+            if (!odn_artpoll_reply_build(reply, sizeof reply, &node)) {
+                ++odn_discovery_stats.send_failures;
+                continue;
+            }
+            if (odn_artnet_udp_send(&pending[i].address, reply, sizeof reply))
                 ++odn_discovery_stats.sent;
-            } else ++odn_discovery_stats.send_failures;
+            else ++odn_discovery_stats.send_failures;
+            if (broadcast_ready) {
+                if (odn_artnet_udp_send(&broadcast, reply, sizeof reply)) ++odn_discovery_stats.sent;
+                else ++odn_discovery_stats.send_failures;
+            }
+            reply_count = (reply_count + 1u) % 10000u;
         }
         pending[i].used = false;
     }
