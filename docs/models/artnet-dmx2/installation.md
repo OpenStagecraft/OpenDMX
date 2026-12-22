@@ -54,10 +54,10 @@ A repeated, independently validated factory installation and recovery is still n
 
 ## Update an existing OpenDMXNode
 
-Download the board-specific `.odn` application update from the release. The ZIP is not required for a web update; it contains the first-install image, checksums, notices and build materials. On a trusted network, open **Maintenance**, select the `.odn` file under **Firmware update**, and follow the page's instructions. The node stages the update and restarts to install it. Ordinary updates preserve configuration. The image has a checksum, but is not signed; verify the source of the file. An update cannot replace the bootloader; that requires SWD.
+Download the board-specific `.odn` application update from the release. The ZIP from the same release contains the identical update, first-install image, checksums, notices and source/build materials. The ZIP is not required to install an update. On a trusted network, open **Maintenance**, select the `.odn` file under **Firmware update**, and follow the page's instructions. The node stages the update and restarts to install it. Ordinary updates preserve configuration. The image has a checksum, but is not signed; verify the source of the file. An update cannot replace the bootloader; that requires SWD.
 
 ## Reset and recovery
 
 To restore defaults, power off, hold **RST** while powering on, and keep holding for about two seconds. This removes saved configuration, scenes and the optional password and returns the node to DHCP. The physical reset procedure needs further hardware validation. A normal software restart is available in Maintenance.
 
-The bootloader retries a valid interrupted staged installation, but there is no known-good application rollback. An invalid staging record or a device that will not boot may require SWD recovery and reprogramming. Update interruption and recovery scenarios still need further target testing.
+The bootloader retries a valid interrupted staged installation, but there is no known-good application rollback. If an update fails or the node will not boot, reload the matching release ZIP's `install.hex` over SWD using the programming procedure above. The installation image does not intentionally erase configuration or scenes, so reflashing alone does not reset damaged or unwanted settings. If the firmware runs but settings need to be cleared, use the physical reset procedure above. Update interruption and the physical reset procedure have not been fully validated on hardware.

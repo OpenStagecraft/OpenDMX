@@ -4,7 +4,7 @@ Connect to the node's IP address in a modern browser that supports gzip-encoded 
 
 ## Network
 
-On **Network**, set the device name, optionally enable legacy Art-Net discovery, and choose DHCP, automatic 2.x.x.x, automatic 10.x.x.x, or a custom address, subnet mask and optional gateway. DHCP is the default. Legacy discovery sends periodic directed-broadcast ArtPoll requests and broadcast copies of ArtPollReply alongside unicast replies. Broadcast replies are not Art-Net 4 compliant; responses are not used to build an automatic subscription list. Automatic addresses use the device MAC and a provisional Art-Net OEM code; they can change if that code changes. Changing between static modes applies live and the browser attempts to reconnect to the new address. Switching to or from DHCP restarts the node; find its new lease or saved address if the page cannot reconnect. Automatic 10/8 and address-change recovery need further validation.
+On **Network**, set the device name, optionally enable legacy Art-Net discovery, and choose DHCP, automatic 2.x.x.x, automatic 10.x.x.x, or a custom address, subnet mask and optional gateway. DHCP is the default. Legacy discovery sends periodic directed-broadcast ArtPoll requests and broadcast copies of ArtPollReply alongside unicast replies. Broadcast replies are not Art-Net 4 compliant; responses are not used to build an automatic subscription list. Automatic addresses use the device MAC and the global Art-Net OEM code. Changing between static modes applies live and the browser attempts to reconnect to the new address. Switching to or from DHCP restarts the node; find its new lease or saved address if the page cannot reconnect. Automatic 10/8 and address-change recovery need further validation.
 
 ## Lighting ports
 

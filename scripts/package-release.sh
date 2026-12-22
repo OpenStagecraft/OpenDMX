@@ -42,6 +42,8 @@ SHA256SUMS lists checksums for the firmware and accompanying materials.
 THIRD-PARTY.md and the license files contain distribution notices.
 RELINKING.md explains the included source and build materials.
 source-and-build-materials.tar.gz contains source and build materials.
+The standalone update and its matching source and notices are available
+from the same version and model at https://github.com/OpenStagecraft/OpenDMX/releases.
 See https://openstagecraft.github.io/OpenDMX/ for installation and recovery.
 
 Art-Net™ Designed by and Copyright Artistic Licence Engineering Ltd.

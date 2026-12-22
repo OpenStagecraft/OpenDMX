@@ -27,7 +27,7 @@ bool odn_artpoll_reply_build(uint8_t *out, size_t size, const struct odn_artnet_
     memcpy(out, "Art-Net", 8); out[9] = 0x21;
     memcpy(out + 10, node->ip, 4); out[14] = 0x36; out[15] = 0x19;
     out[18] = prefix >> 8; out[19] = (prefix >> 4) & 0x0f;
-    /* Global OEM code used for development; obtain a product code for release. */
+    /* Global Art-Net OEM code. */
     out[20] = ODN_ARTNET_OEM_CODE >> 8; out[21] = ODN_ARTNET_OEM_CODE & 0xff;
     text_field(out + 26, 18, node->name);
     text_field(out + 44, 64, node->name);

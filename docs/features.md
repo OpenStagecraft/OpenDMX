@@ -16,7 +16,7 @@ Each switch can be assigned no action, a temporary input or output direction, bl
 
 ## Management
 
-The browser interface provides network configuration, security, diagnostics and staged firmware updates. DHCP is the default; automatic Art-Net 2/8 and 10/8 addresses and custom IPv4 are also available. The automatic calculation currently uses a provisional Art-Net OEM code and can change when a release code is assigned.
+The browser interface provides network configuration, security, diagnostics and staged firmware updates. DHCP is the default; automatic Art-Net 2/8 and 10/8 addresses and custom IPv4 are also available. Automatic address calculation uses the global Art-Net OEM code.
 
 Optional password protection is disabled by default. HTTP does not encrypt the reusable credential; use a trusted management network. Read-only settings remain accessible. Firmware updates are not signed. See [Configuration](configuration.md) for details.
 

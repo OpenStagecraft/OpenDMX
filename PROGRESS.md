@@ -2,6 +2,16 @@
 
 # OpenDMXNode progress
 
+## Release artifact and persistence check — 2026-12-22
+
+On the ArtNet-DMX2 development unit, a 512-channel manual scene, a captured port 2 input scene, a temporary node name and both port configurations survived a software restart. The alpha 3 ZIP downloaded from GitHub passed its included checksums, and its `.odn` matched the standalone download. The ZIP's `install.hex` was programmed and verified over SWD; the standalone `.odn` was then installed through the web API. Both scenes and settings survived each installation. The current development build was reinstalled, and the original scenes and node name were restored and verified after a further restart. This does not establish power-loss recovery or electrical timing compliance.
+
+The node was switched from its custom address to DHCP and moved to the DHCP network. It obtained `10.0.0.225`, returned at that address after a software restart, and retained both port configurations and both saved scenes. Automatic 10/8, loss of the DHCP server, multicast across address changes, and repeated cold starts were not exercised in this check.
+
+The downloaded alpha.3 source/build archive was rebuilt in an isolated PlatformIO 6.2.0 environment using freshly installed platform, compiler and npm dependencies. The initial bootloader matched the published binary; the application built but differed. A deliberately inserted `nop` in the supplied libopencm3 `gpio_set` appeared in the rebuilt application disassembly, and the modified build produced `.odn` and SWD images. Linker-map runtime inventory and remaining notice review are recorded in `docs/THIRD-PARTY.md`. No modified test image was installed. The project retains the global Art-Net OEM code and does not plan to obtain a product-specific code; this supersedes earlier development-log plans.
+
+The updated release packager was also exercised in an isolated temporary checkout using existing build outputs. Its generated checksum manifest passed for every listed file and its README identified where to find the matching standalone update and source materials. The published alpha.3 release description names both assets but does not explicitly explain that the ZIP contains the corresponding source and notices; the next release description should make that relationship clear.
+
 Updated 2026-12-19. Phase 0 software now includes two-port output, Art-Net routing and discovery, and sACN data reception and multicast membership. Physical and controller interoperability tests remain open. The original hardware investigation is preserved locally in the ignored `investigation/` directory. Historical checkpoint entries below describe the state at the time they were written; later entries supersede them.
 
 ## Implementation status
@@ -592,7 +602,7 @@ Implemented optional management password protection, default off. The browser de
 
 The versioned `0.1.0-alpha.1` candidate was built and installed through the web updater. Both development ports are Art-Net inputs on universes 42 and 43, destined to `2.1.2.3`; both switch actions are no action. With the stock ports connected one-to-one, sent separate 512-channel patterns to stock Art-Net addresses 0 and 1. Captured 421 forwarded frames on each development universe, all matching the complete corresponding pattern. This is a short simultaneous two-input test, not an output, switch, timing, loss-scene or soak test. Diagnostics after the test reported a sampled 8,832-byte stack-to-static-BSS gap, lwIP heap peak 1,224 bytes and no lwIP heap errors, Ethernet RX drops or TX-busy events. Port 1 reported one UART error and 52 forwarding failures over the wider startup interval; port 2 reported none. Determine whether these are startup/transient effects and investigate if they recur. Sampled stack gap does not subtract C heap or prove worst-case headroom. Static RAM is 56,080 bytes; app Flash is 108,376 bytes.
 
-Local candidate files and installation, recovery, security and unresolved validation limits are described in `docs/PRERELEASE.md`. Scope measurements were explicitly waived for this initial experimental candidate, not established by the device-to-device test. Project licensing and third-party distribution obligations remain unresolved.
+Local candidate files and installation, recovery, security and unresolved validation limits were documented for the pre-release. Scope measurements were explicitly waived for this initial experimental candidate, not established by the device-to-device test. Project licensing and third-party distribution obligations remained unresolved at that time.
 
 A second 12-second simultaneous-input run captured 420 port-1 and 421 port-2 forwarded frames, all matching their full patterns. The port-1 UART-error and forwarding-failure counters remained at 1 and 52 respectively and port 2 remained at zero, so those counts did not increase during this repeat. This is consistent with an earlier transient but does not establish its cause. The lowest sampled stack-to-static-BSS gap subsequently fell to 7,592 bytes; the same measurement limitations apply.
 

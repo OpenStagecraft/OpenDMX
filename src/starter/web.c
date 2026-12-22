@@ -32,9 +32,9 @@
 
 #ifndef ODN_STARTER_VERSION
 #ifdef ODN_DEBUG
-#define ODN_STARTER_VERSION "0.1.0-alpha.3-debug"
+#define ODN_STARTER_VERSION "0.1.0-beta.1-debug"
 #else
-#define ODN_STARTER_VERSION "0.1.0-alpha.3"
+#define ODN_STARTER_VERSION "0.1.0-beta.1"
 #endif
 #endif
 

@@ -8,6 +8,21 @@ The [control panel](images/node-control-panel.jpg) provides Ethernet, power, res
 
 The compile-time profile is `model:artnet_dmx2`, using `boards/artnet_dmx2.h`. Release packages use the `artnet-dmx2` model identifier. The `artnet_dmx2_bootloader`, `artnet_dmx2_starter` and `artnet_dmx2_debug` build environments target this profile. The image identity and firmware compatibility rules are unchanged.
 
+## Board components
+
+The following components were identified on the photographed board. Reference designators are included where established during inspection; an unknown reference is not an assertion about another revision.
+
+| PCB reference | Component | Function |
+| --- | --- | --- |
+| Not established | STM32F107VCT6 | Main microcontroller, with 256 KiB flash and 64 KiB SRAM. |
+| Not established | LAN8720A | Ethernet PHY, identified through its management registers at address 0. |
+| U103 | 75176B (SN75176B-compatible) | RS-485 transceiver for DMX port 1. |
+| U104 | 75176B (SN75176B-compatible) | RS-485 transceiver for DMX port 2. |
+| X1 | 25 MHz oscillator, marked `250` | Microcontroller clock reference. |
+| DD1, DD2 | SOT-23 devices marked `712` | Parts near the DMX connector routing; their exact identity has not been confirmed. |
+
+The transceiver markings do not establish a manufacturer. Check markings and wiring independently on other boards.
+
 ## Installation and wiring
 
 The [installation and recovery guide](installation.md) describes the J101 programming connections, initial installation and recovery limitations for this board. The [original board photograph](images/board-swd-header.jpg) and [connected programmer photograph](images/board-swd-connected.jpg) show the reference setup.

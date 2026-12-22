@@ -39,7 +39,7 @@ The existing [hardware models guide](docs/hardware-models.md) lists the supporte
 ## Design and release references
 
 - [Management API](docs/API.md), [live-save/restart behavior](docs/RESTARTS.md), and [Flash and compression measurements](docs/FLASH-OPTIMIZATION.md).
-- [Roadmap](ROADMAP.md), [pre-release notes](docs/PRERELEASE.md) and [third-party obligations](docs/THIRD-PARTY.md).
+- [Roadmap](ROADMAP.md), [changelog](CHANGELOG.md) and [third-party materials](docs/THIRD-PARTY.md).
 - Initial installation and recovery methods depend on the hardware profile. Updates use unsigned images protected by an integrity checksum; failed updates do not have a known-good application rollback.
 - For the currently supported target, static RAM is limited. The application limits the C runtime heap to 1,536 bytes, with a linker-checked 6,144-byte stack reserve; the latter is not a proven worst-case stack requirement. C heap diagnostics measure the program break, including memory the allocator retains after a free. No C heap allocations are permitted from interrupt context. The separate lwIP heap has its own accounting. The sampled stack gap does not subtract C heap use and cannot establish worst-case headroom.
 - Git ignores `dist/`, `.pio/` and `investigation/`. Generate and review release artifacts and accompanying notices separately; do not commit generated binaries.

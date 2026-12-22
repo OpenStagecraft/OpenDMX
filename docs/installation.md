@@ -10,7 +10,7 @@ Release downloads are labeled for a specific board. The board ZIP contains insta
 
 ## Updating an existing node
 
-Download the board-specific `.odn` from the release. The ZIP is not required for a web update; it contains the initial-install image, checksums, notices and source/build materials. On a trusted network, open **Maintenance**, select the `.odn` file under **Firmware update**, and follow the page's instructions. The node stages the update and restarts. Ordinary updates preserve configuration; interruptions and recovery require further validation.
+Download the board-specific `.odn` from the release. The ZIP from the same release and for the same board contains the identical update, initial-install image, checksums, notices and corresponding source/build materials. The ZIP is not required to install an update. On a trusted network, open **Maintenance**, select the `.odn` file under **Firmware update**, and follow the page's instructions. The node stages the update and restarts. Ordinary updates preserve configuration; interruptions and recovery require further validation.
 
 The update checks its assigned board ID and a checksum, but the ID does not identify the physical board or revision and the image is not signed. Confirm the board, bootloader and release source before updating. Bootloader replacement and recovery may require a hardware programmer; consult the board guide.
 
